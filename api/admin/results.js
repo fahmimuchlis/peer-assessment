@@ -27,7 +27,7 @@ export default handler(async (req) => {
     FROM students s
     LEFT JOIN evaluations e ON e.evaluatee_id = s.id
     WHERE s.course_id = ${courseId}
-    GROUP BY s.id ORDER BY s.group_no NULLS LAST, s.name`;
+    GROUP BY s.id ORDER BY length(s.group_no) NULLS LAST, s.group_no, s.name`;
   const rows = await db`
     SELECT x.created_at, x.evaluator_email, ev.name AS evaluator, ee.name AS evaluatee,
       e.scores::float[] AS scores, e.total::float AS total, e.comment

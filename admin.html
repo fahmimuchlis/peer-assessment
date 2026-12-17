@@ -53,10 +53,14 @@
 
     <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
       <h2 class="font-semibold">Add or update students</h2>
-      <p class="text-xs text-slate-500">Paste CSV with the header <code>course,name,email,group</code>. Existing students (same course and name) get their email and group updated.</p>
+      <p class="text-xs text-slate-500">Download a template, fill it in Excel or Google Sheets, save as CSV, then upload it here (or paste the rows). Columns: <code>course,name,email,group</code>. Existing students (same course and name) get their email and group updated; new names are added. Use the exact course name to add to an existing course, or a new name to create a course.</p>
+      <div class="flex flex-wrap gap-2 text-xs">
+        <button onclick="downloadTemplate()" class="bg-emerald-600 text-white px-3 py-1.5 rounded">Download blank template (CSV)</button>
+        <button onclick="downloadRoster()" class="bg-emerald-700 text-white px-3 py-1.5 rounded">Download current student list (CSV)</button>
+      </div>
       <textarea id="csv" rows="6" class="w-full border border-slate-300 rounded p-2 text-xs font-mono" placeholder="course,name,email,group&#10;Digital Design Thinking [A],Jane Doe,jane@gmail.com,3"></textarea>
       <div class="flex items-center gap-3">
-        <input type="file" id="csvfile" accept=".csv,text/csv" class="text-xs">
+        <input type="file" id="csvfile" accept=".csv,.txt,text/csv" class="text-xs">
         <button onclick="importCsv()" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs">Import</button>
         <span id="import-msg" class="text-xs"></span>
       </div>
@@ -65,7 +69,7 @@
 </div>
 
 <script>
-let idToken = null, current = null;
+let idToken = null, current = null, courseList = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 
@@ -97,6 +101,7 @@ async function onLogin(resp) {
       const b = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
       $('who').textContent = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))).email;
     } catch { /* display only */ }
+    courseList = r.courses;
     $('courses').innerHTML = r.courses.map(c => `<tr>
       <td class="py-2 font-medium">${esc(c.name)}</td><td>${c.students}</td><td>${c.with_email}</td>
       <td>${c.submitted} / ${c.students}</td>
@@ -136,13 +141,30 @@ function exportRows() {
 }
 
 $('csvfile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('csv').value = await f.text(); });
+function downloadTemplate() {
+  const c = courseList[0] ? courseList[0].name : 'Digital Design Thinking [A]';
+  download('student template.csv', [['course', 'name', 'email', 'group'],
+    [c, 'Example Student One', 'student.one@gmail.com', '1'],
+    [c, 'Example Student Two', 'student.two@gmail.com', '1']]);
+}
+async function downloadRoster() {
+  const rows = [['course', 'name', 'email', 'group']];
+  for (const c of courseList) {
+    const r = await api('/api/admin/results?courseId=' + c.id);
+    r.summary.forEach(s => rows.push([c.name, s.name, s.email || '', s.group_no || '']));
+  }
+  download('student list.csv', rows);
+}
 function parseCsv(text) {
+  text = text.replace(/^\ufeff/, '');
+  const first = text.split('\n')[0];
+  const sep = ['\t', ';', ','].reduce((a, b) => first.split(b).length > first.split(a).length ? b : a, ',');
   const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
     else if (ch === '"') q = true;
-    else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+    else if (ch === sep) { row.push(cell.trim()); cell = ''; }
     else if (ch === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; }
     else if (ch !== '\r') cell += ch;
   }
@@ -151,7 +173,9 @@ function parseCsv(text) {
 }
 async function importCsv() {
   const lines = parseCsv($('csv').value.trim()).filter(l => l.some(x => x.trim()));
+  if (!lines.length) { $('import-msg').innerText = 'Nothing to import.'; $('import-msg').className = 'text-xs text-red-700'; return; }
   const head = lines.shift().map(h => h.toLowerCase());
+  if (!['course', 'name'].every(h => head.includes(h))) { $('import-msg').innerText = 'The first row must be the header: course,name,email,group'; $('import-msg').className = 'text-xs text-red-700'; return; }
   const rows = lines.map(l => Object.fromEntries(head.map((h, i) => [h, l[i]])));
   try {
     const r = await api('/api/admin/students', { rows });
