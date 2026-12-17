@@ -35,7 +35,7 @@
         </label>
       </div>
       <table class="w-full text-sm">
-        <thead class="text-xs text-slate-500 uppercase text-left"><tr><th class="py-2">Academic year</th><th>Course</th><th>Students</th><th>With email</th><th>Submitted</th><th></th></tr></thead>
+        <thead class="text-xs text-slate-500 uppercase text-left"><tr><th class="py-2">Academic year</th><th>Code</th><th>Course</th><th>Students</th><th>With email</th><th>Submitted</th><th></th></tr></thead>
         <tbody id="courses" class="divide-y divide-slate-100"></tbody>
       </table>
       <p id="course-msg" class="text-xs text-red-700 mt-2"></p>
@@ -59,12 +59,12 @@
 
     <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
       <h2 class="font-semibold">Add or update students</h2>
-      <p class="text-xs text-slate-500">Download a template, fill it in Excel or Google Sheets, save as CSV, then upload it here (or paste the rows). Columns: <code>academic_year,course,name,email,group</code> (academic year e.g. <code>2026/2027 Ganjil</code>). Existing students (same academic year, course and name) get their email and group updated; new names are added. A new course or academic year is created automatically. The student list button downloads the academic year selected above.</p>
+      <p class="text-xs text-slate-500">Download a template, fill it in Excel or Google Sheets, save as CSV, then upload it here (or paste the rows). Columns: <code>academic_year,course_code,course,name,email,group</code> (academic year e.g. <code>2026/2027 Ganjil</code>). Existing students (same academic year, course and name) get their email and group updated; new names are added. A new course or academic year is created automatically. The student list button downloads the academic year selected above.</p>
       <div class="flex flex-wrap gap-2 text-xs">
         <button onclick="downloadTemplate()" class="bg-emerald-600 text-white px-3 py-1.5 rounded">Download blank template (CSV)</button>
         <button onclick="downloadRoster()" class="bg-emerald-700 text-white px-3 py-1.5 rounded">Download current student list (CSV)</button>
       </div>
-      <textarea id="csv" rows="6" class="w-full border border-slate-300 rounded p-2 text-xs font-mono" placeholder="academic_year,course,name,email,group&#10;2026/2027 Ganjil,Digital Design Thinking [A],Jane Doe,jane@gmail.com,3"></textarea>
+      <textarea id="csv" rows="6" class="w-full border border-slate-300 rounded p-2 text-xs font-mono" placeholder="academic_year,course_code,course,name,email,group&#10;2026/2027 Ganjil,ABC123,Digital Design Thinking [A],Jane Doe,jane@gmail.com,3"></textarea>
       <div class="flex items-center gap-3">
         <input type="file" id="csvfile" accept=".csv,.txt,text/csv" class="text-xs">
         <button onclick="importCsv()" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs">Import</button>
@@ -133,20 +133,22 @@ async function onLogin(resp) {
   }
 }
 
-const courseLabel = c => c.academic_year ? `${c.name} (${c.academic_year})` : c.name;
+const courseLabel = c => (c.course_code ? c.course_code + ' – ' : '') + c.name + (c.academic_year ? ` (${c.academic_year})` : '');
 function renderCourses() {
   const y = $('year-filter').value;
   $('courses').innerHTML = courseList.map((c, i) => [c, i]).filter(([c]) => y === '*' || c.academic_year === y).map(([c, i]) => `<tr id="course-${i}">
     <td class="py-2">${c.academic_year ? esc(c.academic_year) : '<span class="text-amber-600 text-xs">not set</span>'}</td>
+    <td class="text-xs">${c.course_code ? esc(c.course_code) : '<span class="text-amber-600">–</span>'}</td>
     <td class="font-medium">${esc(c.name)}</td><td>${c.students}</td><td>${c.with_email}</td>
     <td>${c.submitted} / ${c.students}</td>
     <td class="text-right whitespace-nowrap"><button onclick="openCourse(${i})" class="text-indigo-600 underline text-xs">View</button>
       <button onclick="editCourse(${i})" class="text-slate-500 underline text-xs ml-2">Edit</button></td></tr>`).join('')
-    || '<tr><td colspan="6" class="py-3 text-xs text-slate-500">No courses for this academic year.</td></tr>';
+    || '<tr><td colspan="7" class="py-3 text-xs text-slate-500">No courses for this academic year.</td></tr>';
 }
 function editCourse(i) {
   const c = courseList[i];
   $('course-' + i).innerHTML = `<td class="py-2"><input id="ey-${i}" value="${esc(c.academic_year)}" placeholder="2026/2027 Ganjil" class="border border-slate-300 rounded px-2 py-1 text-xs w-36"></td>
+    <td><input id="ec-${i}" value="${esc(c.course_code)}" placeholder="Code" class="border border-slate-300 rounded px-2 py-1 text-xs w-24"></td>
     <td colspan="4"><input id="en-${i}" value="${esc(c.name)}" class="border border-slate-300 rounded px-2 py-1 text-xs w-full"></td>
     <td class="text-right whitespace-nowrap"><button onclick="saveCourse(${i})" class="bg-indigo-600 text-white px-2 py-1 rounded text-xs">Save</button>
       <button onclick="renderCourses()" class="text-slate-500 underline text-xs ml-1">Cancel</button></td>`;
@@ -154,7 +156,7 @@ function editCourse(i) {
 async function saveCourse(i) {
   const c = courseList[i], year = $('ey-' + i).value.trim();
   try {
-    await api('/api/admin/courses', { id: c.id, name: $('en-' + i).value, academic_year: year });
+    await api('/api/admin/courses', { id: c.id, name: $('en-' + i).value, academic_year: year, course_code: $('ec-' + i).value });
     $('course-msg').innerText = '';
     await onLogin({ credential: idToken });
     $('year-filter').value = year; renderCourses();
@@ -212,19 +214,19 @@ async function removeLecturer(email) {
   try { renderLecturers(await api('/api/admin/lecturers', { email }, 'DELETE')); lectMsg('Removed ' + email, true); }
   catch (e) { lectMsg(e.message); }
 }
-const HEADER = ['academic_year', 'course', 'name', 'email', 'group'];
+const HEADER = ['academic_year', 'course_code', 'course', 'name', 'email', 'group'];
 function downloadTemplate() {
-  const c = courseList[0] || { name: 'Digital Design Thinking [A]', academic_year: '2026/2027 Ganjil' };
+  const c = courseList[0] || { name: 'Digital Design Thinking [A]', academic_year: '2026/2027 Ganjil', course_code: 'ABC123' };
   download('student template.csv', [HEADER,
-    [c.academic_year, c.name, 'Example Student One', 'student.one@gmail.com', '1'],
-    [c.academic_year, c.name, 'Example Student Two', 'student.two@gmail.com', '1']]);
+    [c.academic_year, c.course_code, c.name, 'Example Student One', 'student.one@gmail.com', '1'],
+    [c.academic_year, c.course_code, c.name, 'Example Student Two', 'student.two@gmail.com', '1']]);
 }
 async function downloadRoster() {
   const y = $('year-filter').value;
   const rows = [HEADER];
   for (const c of courseList.filter(c => y === '*' || c.academic_year === y)) {
     const r = await api('/api/admin/results?courseId=' + c.id);
-    r.summary.forEach(s => rows.push([c.academic_year, c.name, s.name, s.email || '', s.group_no || '']));
+    r.summary.forEach(s => rows.push([c.academic_year, c.course_code, c.name, s.name, s.email || '', s.group_no || '']));
   }
   download('student list' + (y !== '*' && y ? ' ' + y.replace(/[^\w\- ]+/g, '-') : '') + '.csv', rows);
 }
@@ -248,7 +250,7 @@ async function importCsv() {
   const lines = parseCsv($('csv').value.trim()).filter(l => l.some(x => x.trim()));
   if (!lines.length) { $('import-msg').innerText = 'Nothing to import.'; $('import-msg').className = 'text-xs text-red-700'; return; }
   const head = lines.shift().map(h => h.toLowerCase());
-  if (!['course', 'name'].every(h => head.includes(h))) { $('import-msg').innerText = 'The first row must be the header: academic_year,course,name,email,group'; $('import-msg').className = 'text-xs text-red-700'; return; }
+  if (!['course', 'name'].every(h => head.includes(h))) { $('import-msg').innerText = 'The first row must be the header: academic_year,course_code,course,name,email,group'; $('import-msg').className = 'text-xs text-red-700'; return; }
   const rows = lines.map(l => Object.fromEntries(head.map((h, i) => [h, l[i]])));
   try {
     const r = await api('/api/admin/students', { rows });

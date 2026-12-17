@@ -11,7 +11,7 @@ export default handler(async (req) => {
 
   if (!courseId) {
     const courses = await db`
-      SELECT c.id, c.name, c.academic_year,
+      SELECT c.id, c.name, c.academic_year, c.course_code,
         (SELECT count(*) FROM students s WHERE s.course_id = c.id)::int AS students,
         (SELECT count(*) FROM students s WHERE s.course_id = c.id AND s.email IS NOT NULL AND s.email <> '')::int AS with_email,
         (SELECT count(DISTINCT evaluator_id) FROM submissions x WHERE x.course_id = c.id)::int AS submitted

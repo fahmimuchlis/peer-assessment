@@ -1,4 +1,4 @@
-// Creates the tables and (optionally) imports a student CSV with header academic_year,course,name,email,group.
+// Creates the tables and (optionally) imports a student CSV with header academic_year,course_code,course,name,email,group.
 // Usage: DATABASE_URL=postgres://... node scripts/setup-db.js [path/to/students.csv]
 // Keep student CSVs out of git: they contain personal data.
 import { neon } from '@neondatabase/serverless';
@@ -30,14 +30,20 @@ if (!csvPath) { console.log('Schema ready. No CSV given, no students imported.')
 const [head, ...data] = parseCsv(readFileSync(csvPath, 'utf8'));
 const idx = Object.fromEntries(head.map((h, i) => [h.trim(), i]));
 const rows = data.filter(r => r[idx.course] && r[idx.name]).map(r => ({
-  year: (r[idx.academic_year] || '').trim(), course: r[idx.course].trim(), name: r[idx.name].trim(),
+  year: (r[idx.academic_year] || '').trim(), code: (r[idx.course_code] || '').trim(), course: r[idx.course].trim(), name: r[idx.name].trim(),
   email: (r[idx.email] || '').trim().toLowerCase() || null, group: (r[idx.group] || '').trim() || null
 }));
-const keys = [...new Map(rows.map(r => [r.year + '\u0000' + r.course, r])).values()];
+const keyMap = new Map();
+for (const r of rows) {
+  const k = r.year + '\u0000' + r.course, cur = keyMap.get(k);
+  if (!cur) keyMap.set(k, { ...r }); else if (!cur.code && r.code) cur.code = r.code;
+}
+const keys = [...keyMap.values()];
 const courses = keys.map(k => k.year ? `${k.course} (${k.year})` : k.course);
-await sql`INSERT INTO courses (name, academic_year)
-  SELECT * FROM unnest(${keys.map(r => r.course)}::text[], ${keys.map(r => r.year)}::text[])
-  ON CONFLICT (name, academic_year) DO NOTHING`;
+await sql`INSERT INTO courses (name, academic_year, course_code)
+  SELECT * FROM unnest(${keys.map(r => r.course)}::text[], ${keys.map(r => r.year)}::text[], ${keys.map(r => r.code)}::text[])
+  ON CONFLICT (name, academic_year) DO UPDATE
+    SET course_code = CASE WHEN EXCLUDED.course_code <> '' THEN EXCLUDED.course_code ELSE courses.course_code END`;
 await sql`
   INSERT INTO students (course_id, name, email, group_no)
   SELECT c.id, r.name, r.email, r.grp
