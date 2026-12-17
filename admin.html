@@ -6,86 +6,107 @@
 <title>Peer Assessment – Lecturer Dashboard</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#3463c0">
 <script>
   const GOOGLE_CLIENT_ID = '427756292900-81792ov9r2h3rkspn815aqbfmc83mnqp.apps.googleusercontent.com';
 </script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
-<div class="max-w-6xl mx-auto px-4 py-8 space-y-6">
-  <header class="flex items-center justify-between border-b border-slate-200 pb-4">
+<body>
+<header class="pa-header">
+  <h1>Peer Assessment · Lecturer</h1>
+  <div class="pa-user">
     <div>
-      <h1 class="text-2xl font-bold text-slate-900">Lecturer Dashboard</h1>
-      <p class="text-sm text-slate-500">Peer assessment progress and results</p>
+      <div class="em" id="who"></div>
+      <div class="role">Dosen team teaching · <a href="index.html">Student form</a></div>
     </div>
-    <div class="text-xs text-slate-500"><span id="who"></span> <a href="index.html" class="ml-2 underline">Student form</a></div>
-  </header>
-
-  <section id="login" class="bg-white p-8 rounded-xl border border-slate-200 max-w-md mx-auto text-center space-y-3">
-    <h2 class="font-semibold">Sign in with a lecturer account</h2>
-    <div id="gsi" class="flex justify-center"></div>
-    <div id="login-err" class="hidden p-3 bg-red-50 border border-red-200 text-red-800 rounded text-xs"></div>
+    <img id="who-pic" class="pa-avatar" alt="" referrerpolicy="no-referrer">
+  </div>
+</header>
+<main class="pa-main wide">
+  <section id="login" class="pa-card" style="max-width:600px;margin-left:auto;margin-right:auto">
+    <div class="pa-card-h">Sign in with a lecturer account</div>
+    <div class="pa-card-b" style="text-align:center">
+      <div id="gsi" class="flex justify-center"></div>
+      <div id="login-err" class="msg err hidden"></div>
+    </div>
   </section>
 
-  <section id="main" class="hidden space-y-6">
-    <div class="bg-white p-5 rounded-xl border border-slate-200">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 class="font-semibold">Courses</h2>
+  <section id="main" class="hidden">
+    <div class="pa-card">
+      <div class="pa-card-h">Courses</div>
+      <div class="pa-card-b">
+      <div class="flex flex-wrap items-center justify-end gap-2 mb-3">
         <label class="text-xs text-slate-600">Academic year
-          <select id="year-filter" onchange="renderCourses()" class="ml-1 border border-slate-300 rounded px-2 py-1 text-xs"></select>
+          <select id="year-filter" onchange="renderCourses()" class="ml-1 border border-[#b4b4b4] px-2 py-1 text-xs"></select>
         </label>
       </div>
-      <table class="w-full text-sm">
-        <thead class="text-xs text-slate-500 uppercase text-left"><tr><th class="py-2">Academic year</th><th>Code</th><th>Course</th><th>Students</th><th>With email</th><th>Submitted</th><th></th></tr></thead>
-        <tbody id="courses" class="divide-y divide-slate-100"></tbody>
-      </table>
+      <div class="pa-table-wrap"><table class="pa-table">
+        <thead><tr><th>Academic year</th><th>Code</th><th>Course</th><th>Students</th><th>With email</th><th>Submitted</th><th></th></tr></thead>
+        <tbody id="courses"></tbody>
+      </table></div>
       <p id="course-msg" class="text-xs text-red-700 mt-2"></p>
+      </div>
     </div>
 
-    <div id="detail" class="hidden bg-white p-5 rounded-xl border border-slate-200 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-semibold" id="detail-title"></h2>
-        <div class="flex gap-2 text-xs">
-          <button onclick="exportSummary()" class="bg-slate-800 text-white px-3 py-1.5 rounded">Export final scores (CSV)</button>
-          <button onclick="exportRows()" class="bg-slate-600 text-white px-3 py-1.5 rounded">Export all evaluations (CSV)</button>
+    <div id="detail" class="hidden pa-card">
+      <div class="pa-card-h" id="detail-title"></div>
+      <div class="pa-card-b space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportSummary()" class="btn small">Export final scores (CSV)</button>
+          <button onclick="exportRows()" class="btn small">Export all evaluations (CSV)</button>
         </div>
-      </div>
-      <div class="overflow-auto max-h-[60vh]">
-        <table class="w-full text-sm">
-          <thead class="text-xs text-slate-500 uppercase text-left sticky top-0 bg-white"><tr><th class="py-2">Group</th><th>Name</th><th>Email</th><th>Submitted</th><th>Times evaluated</th><th>Final score</th></tr></thead>
-          <tbody id="summary" class="divide-y divide-slate-100"></tbody>
+      <div class="pa-table-wrap" style="max-height:60vh;overflow-y:auto">
+        <table class="pa-table">
+          <thead style="position:sticky;top:0"><tr><th>Group</th><th>Name</th><th>Email</th><th>Submitted</th><th>Times evaluated</th><th>Final score</th></tr></thead>
+          <tbody id="summary"></tbody>
         </table>
       </div>
+      </div>
     </div>
 
-    <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
-      <h2 class="font-semibold">Add or update students</h2>
+    <div class="pa-card">
+      <div class="pa-card-h">Add or update students</div>
+      <div class="pa-card-b grey space-y-3">
       <p class="text-xs text-slate-500">Download a template, fill it in Excel or Google Sheets, save as CSV, then upload it here (or paste the rows). Columns: <code>academic_year,course_code,course,name,email,group</code> (academic year e.g. <code>2026/2027 Ganjil</code>). Existing students (same academic year, course and name) get their email and group updated; new names are added. A new course or academic year is created automatically. The student list button downloads the academic year selected above.</p>
       <div class="flex flex-wrap gap-2 text-xs">
-        <button onclick="downloadTemplate()" class="bg-emerald-600 text-white px-3 py-1.5 rounded">Download blank template (CSV)</button>
-        <button onclick="downloadRoster()" class="bg-emerald-700 text-white px-3 py-1.5 rounded">Download current student list (CSV)</button>
+        <button onclick="downloadTemplate()" class="btn small ghost">Download blank template (CSV)</button>
+        <button onclick="downloadRoster()" class="btn small ghost">Download current student list (CSV)</button>
       </div>
-      <textarea id="csv" rows="6" class="w-full border border-slate-300 rounded p-2 text-xs font-mono" placeholder="academic_year,course_code,course,name,email,group&#10;2026/2027 Ganjil,ABC123,Digital Design Thinking [A],Jane Doe,jane@gmail.com,3"></textarea>
-      <div class="flex items-center gap-3">
+      <textarea id="csv" rows="6" class="pa-textarea" style="font-size:13px;font-family:ui-monospace,monospace" placeholder="academic_year,course_code,course,name,email,group&#10;2026/2027 Ganjil,ABC123,Digital Design Thinking [A],Jane Doe,jane@gmail.com,3"></textarea>
+      <div class="flex flex-wrap items-center gap-3">
         <input type="file" id="csvfile" accept=".csv,.txt,text/csv" class="text-xs">
-        <button onclick="importCsv()" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs">Import</button>
+        <button onclick="importCsv()" class="btn small">Import</button>
         <span id="import-msg" class="text-xs"></span>
+      </div>
       </div>
     </div>
 
-    <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
-      <h2 class="font-semibold">Manage lecturers</h2>
+    <div class="pa-card">
+      <div class="pa-card-h">Manage lecturers</div>
+      <div class="pa-card-b space-y-3">
       <p class="text-xs text-slate-500">Lecturers can open this dashboard, see every course and import students. Add their Gmail address; they can sign in straight away.</p>
-      <table class="w-full text-sm">
-        <tbody id="lecturers" class="divide-y divide-slate-100"></tbody>
-      </table>
-      <div class="flex items-center gap-2">
-        <input type="email" id="lect-email" placeholder="lecturer@gmail.com" class="border border-slate-300 rounded px-2 py-1.5 text-sm w-72">
-        <button onclick="addLecturer()" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs">Add lecturer</button>
+      <div class="pa-table-wrap"><table class="pa-table">
+        <tbody id="lecturers"></tbody>
+      </table></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="email" id="lect-email" placeholder="lecturer@gmail.com" class="pa-input" style="max-width:320px">
+        <button onclick="addLecturer()" class="btn small" style="min-height:44px">Add lecturer</button>
         <span id="lect-msg" class="text-xs"></span>
+      </div>
       </div>
     </div>
   </section>
-</div>
+</main>
+
+<footer class="pa-footer">
+  <div class="pa-brand">
+    <div class="pa-its">ITS<small>Institut<br>Teknologi<br>Sepuluh Nopember</small></div>
+    <div class="pa-divider"></div>
+    <div class="pa-dept"><div class="d1">DEPARTEMEN</div><div class="d2">ARSITEKTUR</div></div>
+  </div>
+  <div class="pa-address">Department of Architecture<br>Faculty of Civil, Planning, and Geo Engineering<br>Institut Teknologi Sepuluh Nopember<br>2026</div>
+</footer>
 
 <script>
 let idToken = null, current = null, courseList = [];
@@ -118,7 +139,8 @@ async function onLogin(resp) {
     $('login').classList.add('hidden'); $('main').classList.remove('hidden');
     try {
       const b = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      $('who').textContent = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))).email;
+      const p = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
+      $('who').textContent = p.email; if (p.picture) $('who-pic').src = p.picture;
     } catch { /* display only */ }
     courseList = r.courses;
     loadLecturers();
@@ -141,16 +163,16 @@ function renderCourses() {
     <td class="text-xs">${c.course_code ? esc(c.course_code) : '<span class="text-amber-600">–</span>'}</td>
     <td class="font-medium">${esc(c.name)}</td><td>${c.students}</td><td>${c.with_email}</td>
     <td>${c.submitted} / ${c.students}</td>
-    <td class="text-right whitespace-nowrap"><button onclick="openCourse(${i})" class="text-indigo-600 underline text-xs">View</button>
+    <td class="text-right whitespace-nowrap"><button onclick="openCourse(${i})" class="text-[#3463c0] underline text-xs">View</button>
       <button onclick="editCourse(${i})" class="text-slate-500 underline text-xs ml-2">Edit</button></td></tr>`).join('')
     || '<tr><td colspan="7" class="py-3 text-xs text-slate-500">No courses for this academic year.</td></tr>';
 }
 function editCourse(i) {
   const c = courseList[i];
-  $('course-' + i).innerHTML = `<td class="py-2"><input id="ey-${i}" value="${esc(c.academic_year)}" placeholder="2026/2027 Ganjil" class="border border-slate-300 rounded px-2 py-1 text-xs w-36"></td>
-    <td><input id="ec-${i}" value="${esc(c.course_code)}" placeholder="Code" class="border border-slate-300 rounded px-2 py-1 text-xs w-24"></td>
-    <td colspan="4"><input id="en-${i}" value="${esc(c.name)}" class="border border-slate-300 rounded px-2 py-1 text-xs w-full"></td>
-    <td class="text-right whitespace-nowrap"><button onclick="saveCourse(${i})" class="bg-indigo-600 text-white px-2 py-1 rounded text-xs">Save</button>
+  $('course-' + i).innerHTML = `<td class="py-2"><input id="ey-${i}" value="${esc(c.academic_year)}" placeholder="2026/2027 Ganjil" class="border border-[#b4b4b4] px-2 py-1 text-xs w-36"></td>
+    <td><input id="ec-${i}" value="${esc(c.course_code)}" placeholder="Code" class="border border-[#b4b4b4] px-2 py-1 text-xs w-24"></td>
+    <td colspan="4"><input id="en-${i}" value="${esc(c.name)}" class="border border-[#b4b4b4] px-2 py-1 text-xs w-full"></td>
+    <td class="text-right whitespace-nowrap"><button onclick="saveCourse(${i})" class="btn small">Save</button>
       <button onclick="renderCourses()" class="text-slate-500 underline text-xs ml-1">Cancel</button></td>`;
 }
 async function saveCourse(i) {
