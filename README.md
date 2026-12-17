@@ -13,7 +13,8 @@ Live: https://peer-assessment-sable.vercel.app (lecturer dashboard: `/admin.html
 - `GET /api/me` – who is logged in, their course(s), group and classmates.
 - `POST /api/submit` – save one evaluation (19 indicators, 1.0–4.0; score = (sum−19)/57×100).
 - `GET /api/admin/results[?courseId=]` – lecturer only: per-course summary and all evaluations.
-- `POST /api/admin/students` – lecturer only: add or update students (`course,name,email,group`).
+- `POST /api/admin/students` – lecturer only: add or update students (`academic_year,course,name,email,group`).
+- `POST /api/admin/courses` – lecturer only: rename a course or change its academic year.
 - `GET/POST/DELETE /api/admin/lecturers` – lecturer only: list, add or remove lecturers.
 
 ## Environment variables (Vercel)
@@ -22,7 +23,8 @@ Live: https://peer-assessment-sable.vercel.app (lecturer dashboard: `/admin.html
 - `ADMIN_EMAILS` – main lecturer Gmail addresses (comma-separated). Other lecturers are added in the dashboard under *Manage lecturers*.
 
 ## Database setup
-`DATABASE_URL=... npm run db:setup -- students.csv` creates the tables and imports a CSV (`course,name,email,group`).
+`DATABASE_URL=... npm run db:setup -- students.csv` creates the tables and imports a CSV (`academic_year,course,name,email,group`).
+A course is identified by its name plus academic year, so the same course can run again next year.
 Keep student CSVs out of this public repo.
 
 ## Rules

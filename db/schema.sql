@@ -1,8 +1,13 @@
 -- Peer Assessment schema (Neon / Postgres)
 CREATE TABLE IF NOT EXISTS courses (
-  id   SERIAL PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE
+  id            SERIAL PRIMARY KEY,
+  name          TEXT NOT NULL,
+  academic_year TEXT NOT NULL DEFAULT ''   -- e.g. 2026/2027 Ganjil
 );
+-- Upgrade from the first version (course name was unique on its own)
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS academic_year TEXT NOT NULL DEFAULT '';
+ALTER TABLE courses DROP CONSTRAINT IF EXISTS courses_name_key;
+CREATE UNIQUE INDEX IF NOT EXISTS courses_name_year_key ON courses (name, academic_year);
 
 CREATE TABLE IF NOT EXISTS students (
   id         SERIAL PRIMARY KEY,

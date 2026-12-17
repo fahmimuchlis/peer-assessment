@@ -6,10 +6,10 @@ export default handler(async (req) => {
   const user = await verifyUser(req);
   const db = sql();
   const mine = await db`
-    SELECT s.id, s.name, s.group_no, c.id AS course_id, c.name AS course
+    SELECT s.id, s.name, s.group_no, c.id AS course_id, c.name AS course, c.academic_year
     FROM students s JOIN courses c ON c.id = s.course_id
     WHERE lower(s.email) = ${user.email}
-    ORDER BY c.name`;
+    ORDER BY c.academic_year DESC, c.name`;
   const admin = (await isAdmin(user.email));
   if (mine.length === 0 && !admin) {
     throw new HttpError(403, `Email ${user.email} is not registered. Please contact your lecturer.`, 'NOT_REGISTERED');
@@ -29,7 +29,8 @@ export default handler(async (req) => {
     allowResubmit: allow === 'true',
     courses: mine.map(m => ({
       courseId: m.course_id,
-      course: m.course,
+      course: m.academic_year ? `${m.course} (${m.academic_year})` : m.course,
+      academicYear: m.academic_year,
       me: { id: m.id, name: m.name, group: m.group_no },
       submitted: doneSet.has(m.course_id),
       students: members.filter(s => s.course_id === m.course_id)

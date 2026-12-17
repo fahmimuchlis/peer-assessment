@@ -1,8 +1,8 @@
 import { sql } from '../../lib/db.js';
 import { verifyUser, isAdmin, handler, HttpError } from '../../lib/auth.js';
 
-// POST /api/admin/students  { rows: [{ course, name, email, group }] }
-// Adds new students or updates email/group of existing ones (matched by course + name).
+// POST /api/admin/students  { rows: [{ academic_year, course, name, email, group }] }
+// Adds new students or updates email/group of existing ones (matched by academic year + course + name).
 export default handler(async (req) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
   const user = await verifyUser(req);
@@ -10,6 +10,7 @@ export default handler(async (req) => {
   const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
   const rows = (body.rows || [])
     .map(r => ({
+      year: String(r.academic_year ?? r.tahun_ajaran ?? r.year ?? '').trim(),
       course: String(r.course || '').trim(),
       name: String(r.name || '').trim(),
       email: String(r.email || '').trim().toLowerCase() || null,
@@ -18,14 +19,16 @@ export default handler(async (req) => {
     .filter(r => r.course && r.name);
   if (!rows.length) throw new HttpError(400, 'No valid rows (need course and name).');
   const db = sql();
-  const courses = [...new Set(rows.map(r => r.course))];
-  await db`INSERT INTO courses (name) SELECT unnest(${courses}::text[]) ON CONFLICT (name) DO NOTHING`;
+  const courseKeys = [...new Map(rows.map(r => [r.year + '\u0000' + r.course, r])).values()];
+  await db`INSERT INTO courses (name, academic_year)
+    SELECT * FROM unnest(${courseKeys.map(r => r.course)}::text[], ${courseKeys.map(r => r.year)}::text[])
+    ON CONFLICT (name, academic_year) DO NOTHING`;
   await db`
     INSERT INTO students (course_id, name, email, group_no)
     SELECT c.id, r.name, r.email, r.grp
-    FROM unnest(${rows.map(r => r.course)}::text[], ${rows.map(r => r.name)}::text[],
-                ${rows.map(r => r.email)}::text[], ${rows.map(r => r.group)}::text[]) AS r(course, name, email, grp)
-    JOIN courses c ON c.name = r.course
+    FROM unnest(${rows.map(r => r.course)}::text[], ${rows.map(r => r.year)}::text[], ${rows.map(r => r.name)}::text[],
+                ${rows.map(r => r.email)}::text[], ${rows.map(r => r.group)}::text[]) AS r(course, yr, name, email, grp)
+    JOIN courses c ON c.name = r.course AND c.academic_year = r.yr
     ON CONFLICT (course_id, name) DO UPDATE SET email = EXCLUDED.email, group_no = EXCLUDED.group_no`;
-  return { ok: true, message: `Imported ${rows.length} students into ${courses.length} course(s).` };
+  return { ok: true, message: `Imported ${rows.length} students into ${courseKeys.length} course(s).` };
 });
