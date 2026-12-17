@@ -12,9 +12,8 @@
   input[type="range"]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:#4f46e5;cursor:pointer}
 </style>
 <script>
-  // ====== KONFIGURASI (isi dua nilai ini) ======
+  // OAuth Client ID (Google Cloud project peer-assessment-web)
   const GOOGLE_CLIENT_ID = '427756292900-81792ov9r2h3rkspn815aqbfmc83mnqp.apps.googleusercontent.com';
-  const API_URL = 'https://script.google.com/macros/s/AKfycbzESYMejVFENoN8Fc2k2HXg48TLgk_BdZhgovEmEV0gTqIuZeLiYxIbtQ6T0hn636Mujw/exec';
 </script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
@@ -35,6 +34,7 @@
 
   <div id="login-indicator" class="hidden mb-6 text-center text-xs text-slate-500 bg-white p-2.5 rounded-lg shadow-sm border border-slate-200 max-w-md mx-auto">
     Verified via Google: <span id="user-email" class="font-bold text-indigo-600"></span>
+    <a id="admin-link" href="admin.html" class="hidden ml-2 text-indigo-600 underline">Lecturer dashboard</a>
     <button onclick="logout()" class="ml-2 text-slate-400 hover:text-red-600 underline">Sign out</button>
   </div>
 
@@ -135,9 +135,12 @@ const esc = s => String(s).replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>
 const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
 function pesan(id, html) { $(id).innerHTML = html; show(id, !!html); }
 
-async function api(body) {
-  const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ ...body, idToken }) });
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Authorization': 'Bearer ' + idToken, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
   return res.json();
 }
 
@@ -162,14 +165,19 @@ async function onLogin(resp) {
   pesan('login-error', '');
   $('login-status').innerText = 'Checking your registration...';
   try {
-    const r = await api({ action: 'me' });
+    const r = await api('/api/me');
     $('login-status').innerText = '';
     if (!r.ok) { idToken = null; pesan('login-error', esc(r.message)); return; }
     profil = r;
     $('user-email').innerText = r.email;
-    show('login-section', false); show('login-indicator'); show('setup-section');
+    show('login-section', false); show('login-indicator');
+    if (r.isAdmin) show('admin-link');
+    if (r.courses.length === 0) { // lecturer without a student row
+      location.href = 'admin.html'; return;
+    }
+    show('setup-section');
     const sel = $('select-mk');
-    sel.innerHTML = r.courses.map((c, i) => `<option value="${i}">${esc(c.mataKuliah)}</option>`).join('');
+    sel.innerHTML = r.courses.map((c, i) => `<option value="${i}">${esc(c.course)}</option>`).join('');
     pilihMK();
   } catch (e) {
     $('login-status').innerText = '';
@@ -185,36 +193,37 @@ function logout() {
 // ---------- SETUP ----------
 function pilihMK() {
   kursus = profil.courses[Number($('select-mk').value)];
-  $('nama-penilai').value = kursus.namaSaya;
+  $('nama-penilai').value = kursus.me.name;
   show('questionnaire-section', false);
   pesan('setup-error', '');
-  const terkunci = kursus.sudahKirim && !profil.allowResubmit;
-  pesan('sudah-kirim', kursus.sudahKirim
+  const terkunci = kursus.submitted && !profil.allowResubmit;
+  pesan('sudah-kirim', kursus.submitted
     ? (terkunci ? 'You have already submitted an evaluation for this course. Thank you!'
                 : 'You have submitted before. Submitting again will add new rows.') : '');
   show('checkbox-kelompok-container', !terkunci);
   $('btn-matrix').disabled = terkunci;
   $('btn-matrix').classList.toggle('opacity-50', terkunci);
-  $('checkbox-list').innerHTML = kursus.mahasiswa.map((nama, i) => {
-    const saya = nama === kursus.namaSaya;
-    const sekelompok = !saya && kursus.kelompokSaya && kursus.kelompok?.[nama] === kursus.kelompokSaya;
+  $('checkbox-list').innerHTML = kursus.students.map((st, i) => {
+    const nama = st.name;
+    const saya = st.id === kursus.me.id;
+    const sekelompok = !saya && kursus.me.group && st.group === kursus.me.group;
     return `<label class="flex items-center space-x-2 p-2 hover:bg-slate-50 rounded text-xs text-slate-700 cursor-pointer">
       <input type="checkbox" data-i="${i}" class="chk-mhs rounded w-4 h-4" ${saya ? 'checked disabled' : sekelompok ? 'checked' : ''}>
-      <span>${esc(nama)}${saya ? ' <em class="text-indigo-600">(you)</em>' : ''}${kursus.kelompok?.[nama] ? ` <span class="text-slate-400">· Group ${esc(kursus.kelompok[nama])}</span>` : ''}</span></label>`;
+      <span>${esc(nama)}${saya ? ' <em class="text-indigo-600">(you)</em>' : ''}${st.group ? ` <span class="text-slate-400">· Group ${esc(st.group)}</span>` : ''}</span></label>`;
   }).join('');
 }
 
 function generateMatrix() {
-  anggota = [...document.querySelectorAll('.chk-mhs:checked')].map(cb => kursus.mahasiswa[cb.dataset.i]);
+  anggota = [...document.querySelectorAll('.chk-mhs:checked')].map(cb => kursus.students[cb.dataset.i]);
   if (anggota.length < 2) { pesan('setup-error', 'Please select at least one other group member.'); return; }
   pesan('setup-error', '');
-  $('label-mk').innerText = kursus.mataKuliah;
-  $('label-user').innerText = kursus.namaSaya;
+  $('label-mk').innerText = kursus.course;
+  $('label-user').innerText = kursus.me.name;
 
   $('matrix-head').innerHTML = `<th class="p-4 bg-slate-100 text-xs font-bold text-slate-700 uppercase sticky left-0 top-0 z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Indicator / Performance Criteria</th>` +
-    anggota.map(n => `<th class="p-4 bg-slate-100 text-xs font-bold text-center text-slate-800 sticky top-0 z-20">
+    anggota.map(({ name: n, id }) => `<th class="p-4 bg-slate-100 text-xs font-bold text-center text-slate-800 sticky top-0 z-20">
       <div class="truncate max-w-[180px] mx-auto" title="${esc(n)}">${esc(n)}</div>
-      ${n === kursus.namaSaya ? '<span class="text-[9px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full font-normal block mt-1 w-max mx-auto">Myself</span>' : ''}</th>`).join('');
+      ${id === kursus.me.id ? '<span class="text-[9px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full font-normal block mt-1 w-max mx-auto">Myself</span>' : ''}</th>`).join('');
 
   disentuh = {};
   $('matrix-body').innerHTML = PERTANYAAN.map((p, q) => {
@@ -230,11 +239,11 @@ function generateMatrix() {
     return row + '</tr>';
   }).join('');
 
-  $('comments').innerHTML = anggota.map((n, m) => `<div>
+  $('comments').innerHTML = anggota.map(({ name: n }, m) => `<div>
     <label class="block text-xs font-medium text-slate-700 mb-1">Feedback for: <span class="text-indigo-600 font-bold">${esc(n)}</span></label>
     <textarea id="c_${m}" rows="2" class="w-full px-3 py-1.5 border border-slate-300 rounded-md text-xs" placeholder="Write qualitative comments here (optional)..."></textarea></div>`).join('');
 
-  $('rekap').innerHTML = anggota.map((n, m) => `<div class="p-3 bg-slate-50 rounded-lg border border-slate-200 text-center">
+  $('rekap').innerHTML = anggota.map(({ name: n }, m) => `<div class="p-3 bg-slate-50 rounded-lg border border-slate-200 text-center">
     <div class="text-xs text-slate-600 truncate font-medium">${esc(n)}</div>
     <div class="text-lg font-bold text-slate-800 mt-1"><span id="t_${m}">0.00</span> <span class="text-xs font-normal text-slate-400">/100</span></div></div>`).join('');
 
@@ -291,21 +300,20 @@ async function kirim() {
   const b = $('btn-submit');
   b.innerText = 'Submitting Data...'; setSubmit(false);
   const payload = {
-    action: 'submit',
-    mataKuliah: kursus.mataKuliah,
-    dataAnggota: anggota.map((nama, m) => ({ nama, skor: skorAnggota(m).skor, komentar: $(`c_${m}`).value.trim() }))
+    courseId: kursus.courseId,
+    members: anggota.map((st, m) => ({ id: st.id, scores: skorAnggota(m).skor, comment: $(`c_${m}`).value.trim() }))
   };
   try {
-    const r = await api(payload);
+    const r = await api('/api/submit', payload);
     if (!r.ok) throw new Error(r.message);
     show('questionnaire-section', false);
-    kursus.sudahKirim = true;
+    kursus.submitted = true;
     pilihMK();
     pesan('sudah-kirim', 'Evaluation submitted successfully! Thank you for your objective participation.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (e) {
     pesan('error-message', 'Failed to save: ' + esc(e.message));
-    if (/login/i.test(e.message)) {
+    if (/sign in|login/i.test(e.message)) {
       // Sesi Google habis (token berlaku ±1 jam). Login ulang tanpa kehilangan isian.
       kirimTertunda = true;
       $('error-message').insertAdjacentHTML('beforeend', '<div class="mt-2">Sign in again to continue. Your answers are kept:</div><div id="relogin" class="mt-2"></div>');

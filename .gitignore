@@ -1,0 +1,6 @@
+node_modules/
+.env*
+.vercel
+# student lists contain personal data: never commit them
+db/*.csv
+*.csv

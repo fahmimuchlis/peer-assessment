@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peer Assessment – Lecturer Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+  const GOOGLE_CLIENT_ID = '427756292900-81792ov9r2h3rkspn815aqbfmc83mnqp.apps.googleusercontent.com';
+</script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
+<div class="max-w-6xl mx-auto px-4 py-8 space-y-6">
+  <header class="flex items-center justify-between border-b border-slate-200 pb-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Lecturer Dashboard</h1>
+      <p class="text-sm text-slate-500">Peer assessment progress and results</p>
+    </div>
+    <div class="text-xs text-slate-500"><span id="who"></span> <a href="index.html" class="ml-2 underline">Student form</a></div>
+  </header>
+
+  <section id="login" class="bg-white p-8 rounded-xl border border-slate-200 max-w-md mx-auto text-center space-y-3">
+    <h2 class="font-semibold">Sign in with a lecturer account</h2>
+    <div id="gsi" class="flex justify-center"></div>
+    <div id="login-err" class="hidden p-3 bg-red-50 border border-red-200 text-red-800 rounded text-xs"></div>
+  </section>
+
+  <section id="main" class="hidden space-y-6">
+    <div class="bg-white p-5 rounded-xl border border-slate-200">
+      <h2 class="font-semibold mb-3">Courses</h2>
+      <table class="w-full text-sm">
+        <thead class="text-xs text-slate-500 uppercase text-left"><tr><th class="py-2">Course</th><th>Students</th><th>With email</th><th>Submitted</th><th></th></tr></thead>
+        <tbody id="courses" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+
+    <div id="detail" class="hidden bg-white p-5 rounded-xl border border-slate-200 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold" id="detail-title"></h2>
+        <div class="flex gap-2 text-xs">
+          <button onclick="exportSummary()" class="bg-slate-800 text-white px-3 py-1.5 rounded">Export final scores (CSV)</button>
+          <button onclick="exportRows()" class="bg-slate-600 text-white px-3 py-1.5 rounded">Export all evaluations (CSV)</button>
+        </div>
+      </div>
+      <div class="overflow-auto max-h-[60vh]">
+        <table class="w-full text-sm">
+          <thead class="text-xs text-slate-500 uppercase text-left sticky top-0 bg-white"><tr><th class="py-2">Group</th><th>Name</th><th>Email</th><th>Submitted</th><th>Times evaluated</th><th>Final score</th></tr></thead>
+          <tbody id="summary" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+      <h2 class="font-semibold">Add or update students</h2>
+      <p class="text-xs text-slate-500">Paste CSV with the header <code>course,name,email,group</code>. Existing students (same course and name) get their email and group updated.</p>
+      <textarea id="csv" rows="6" class="w-full border border-slate-300 rounded p-2 text-xs font-mono" placeholder="course,name,email,group&#10;Digital Design Thinking [A],Jane Doe,jane@gmail.com,3"></textarea>
+      <div class="flex items-center gap-3">
+        <input type="file" id="csvfile" accept=".csv,text/csv" class="text-xs">
+        <button onclick="importCsv()" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs">Import</button>
+        <span id="import-msg" class="text-xs"></span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+let idToken = null, current = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
+
+async function api(path, body) {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + idToken, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.message);
+  return j;
+}
+
+window.addEventListener('load', () => {
+  const t = setInterval(() => {
+    if (!window.google?.accounts?.id) return;
+    clearInterval(t);
+    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onLogin, auto_select: true });
+    google.accounts.id.renderButton($('gsi'), { theme: 'outline', size: 'large' });
+    google.accounts.id.prompt();
+  }, 100);
+});
+
+async function onLogin(resp) {
+  idToken = resp.credential;
+  try {
+    const r = await api('/api/admin/results');
+    $('login').classList.add('hidden'); $('main').classList.remove('hidden');
+    try {
+      const b = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      $('who').textContent = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))).email;
+    } catch { /* display only */ }
+    $('courses').innerHTML = r.courses.map(c => `<tr>
+      <td class="py-2 font-medium">${esc(c.name)}</td><td>${c.students}</td><td>${c.with_email}</td>
+      <td>${c.submitted} / ${c.students}</td>
+      <td><button onclick="openCourse(${c.id}, '${esc(c.name).replace(/'/g, '&#39;')}')" class="text-indigo-600 underline text-xs">View</button></td></tr>`).join('');
+  } catch (e) {
+    $('login-err').innerText = e.message; $('login-err').classList.remove('hidden');
+  }
+}
+
+async function openCourse(id, name) {
+  const r = await api('/api/admin/results?courseId=' + id);
+  current = { id, name, ...r };
+  $('detail-title').innerText = name;
+  $('summary').innerHTML = r.summary.map(s => `<tr>
+    <td class="py-1.5">${esc(s.group_no)}</td><td>${esc(s.name)}</td><td class="text-xs text-slate-500">${esc(s.email) || '<span class="text-red-600">no email</span>'}</td>
+    <td>${s.submitted ? '✓' : '<span class="text-amber-600">not yet</span>'}</td><td>${s.times_evaluated}</td>
+    <td class="font-semibold">${s.final_score ?? '–'}</td></tr>`).join('');
+  $('detail').classList.remove('hidden');
+  $('detail').scrollIntoView({ behavior: 'smooth' });
+}
+
+function download(name, rows) {
+  const csv = rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+  a.download = name; a.click();
+}
+const fileBase = () => current.name.replace(/[^\w\- ]+/g, '').trim();
+function exportSummary() {
+  download(fileBase() + ' - final scores.csv', [['Group', 'Name', 'Email', 'Submitted', 'Times evaluated', 'Final score'],
+    ...current.summary.map(s => [s.group_no, s.name, s.email, s.submitted ? 'yes' : 'no', s.times_evaluated, s.final_score])]);
+}
+function exportRows() {
+  const qs = Array.from({ length: 19 }, (_, i) => 'Q' + (i + 1));
+  download(fileBase() + ' - all evaluations.csv', [['Timestamp', 'Evaluator email', 'Evaluator', 'Student evaluated', ...qs, 'Total score', 'Feedback'],
+    ...current.rows.map(r => [new Date(r.created_at).toLocaleString(), r.evaluator_email, r.evaluator, r.evaluatee, ...r.scores, r.total, r.comment])]);
+}
+
+$('csvfile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('csv').value = await f.text(); });
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+    else if (ch === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; }
+    else if (ch !== '\r') cell += ch;
+  }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows;
+}
+async function importCsv() {
+  const lines = parseCsv($('csv').value.trim()).filter(l => l.some(x => x.trim()));
+  const head = lines.shift().map(h => h.toLowerCase());
+  const rows = lines.map(l => Object.fromEntries(head.map((h, i) => [h, l[i]])));
+  try {
+    const r = await api('/api/admin/students', { rows });
+    $('import-msg').innerText = r.message; $('import-msg').className = 'text-xs text-emerald-700';
+    onLogin({ credential: idToken });
+  } catch (e) { $('import-msg').innerText = e.message; $('import-msg').className = 'text-xs text-red-700'; }
+}
+</script>
+</body>
+</html>

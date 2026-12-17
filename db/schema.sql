@@ -1,0 +1,41 @@
+-- Peer Assessment schema (Neon / Postgres)
+CREATE TABLE IF NOT EXISTS courses (
+  id   SERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS students (
+  id         SERIAL PRIMARY KEY,
+  course_id  INT  NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  email      TEXT,            -- lowercase Gmail; NULL = cannot log in yet
+  group_no   TEXT,            -- group label, used to pre-select members
+  UNIQUE (course_id, name)
+);
+CREATE INDEX IF NOT EXISTS students_email_idx ON students (lower(email));
+
+CREATE TABLE IF NOT EXISTS submissions (
+  id              SERIAL PRIMARY KEY,
+  course_id       INT  NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  evaluator_id    INT  NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  evaluator_email TEXT NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS submissions_eval_idx ON submissions (course_id, evaluator_id);
+
+CREATE TABLE IF NOT EXISTS evaluations (
+  id            SERIAL PRIMARY KEY,
+  submission_id INT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  evaluatee_id  INT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  scores        NUMERIC(3,1)[] NOT NULL,   -- Q1..Q19, each 1.0–4.0
+  total         NUMERIC(5,2)  NOT NULL,    -- normalised 0–100
+  comment       TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS evaluations_evaluatee_idx ON evaluations (evaluatee_id);
+
+-- Settings (key/value). allow_resubmit: 'true' or 'false'
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+INSERT INTO settings (key, value) VALUES ('allow_resubmit', 'false') ON CONFLICT DO NOTHING;
