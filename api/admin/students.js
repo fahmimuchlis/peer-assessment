@@ -6,7 +6,7 @@ import { verifyUser, isAdmin, handler, HttpError } from '../../lib/auth.js';
 export default handler(async (req) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
   const user = await verifyUser(req);
-  if (!isAdmin(user.email)) throw new HttpError(403, 'Lecturer access only.');
+  if (!(await isAdmin(user.email))) throw new HttpError(403, 'Lecturer access only.');
   const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
   const rows = (body.rows || [])
     .map(r => ({

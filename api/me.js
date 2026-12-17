@@ -10,7 +10,7 @@ export default handler(async (req) => {
     FROM students s JOIN courses c ON c.id = s.course_id
     WHERE lower(s.email) = ${user.email}
     ORDER BY c.name`;
-  const admin = isAdmin(user.email);
+  const admin = (await isAdmin(user.email));
   if (mine.length === 0 && !admin) {
     throw new HttpError(403, `Email ${user.email} is not registered. Please contact your lecturer.`, 'NOT_REGISTERED');
   }

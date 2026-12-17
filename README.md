@@ -14,11 +14,12 @@ Live: https://peer-assessment-sable.vercel.app (lecturer dashboard: `/admin.html
 - `POST /api/submit` – save one evaluation (19 indicators, 1.0–4.0; score = (sum−19)/57×100).
 - `GET /api/admin/results[?courseId=]` – lecturer only: per-course summary and all evaluations.
 - `POST /api/admin/students` – lecturer only: add or update students (`course,name,email,group`).
+- `GET/POST/DELETE /api/admin/lecturers` – lecturer only: list, add or remove lecturers.
 
 ## Environment variables (Vercel)
 - `DATABASE_URL` – set by the Neon integration.
 - `GOOGLE_CLIENT_ID` – OAuth Web client ID; the site's domain must be in its Authorised JavaScript origins.
-- `ADMIN_EMAILS` – comma-separated lecturer Gmail addresses.
+- `ADMIN_EMAILS` – main lecturer Gmail addresses (comma-separated). Other lecturers are added in the dashboard under *Manage lecturers*.
 
 ## Database setup
 `DATABASE_URL=... npm run db:setup -- students.csv` creates the tables and imports a CSV (`course,name,email,group`).

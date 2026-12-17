@@ -39,3 +39,10 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL
 );
 INSERT INTO settings (key, value) VALUES ('allow_resubmit', 'false') ON CONFLICT DO NOTHING;
+
+-- Lecturers added in the dashboard (main lecturers come from the ADMIN_EMAILS env var)
+CREATE TABLE IF NOT EXISTS admins (
+  email      TEXT PRIMARY KEY,
+  added_by   TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

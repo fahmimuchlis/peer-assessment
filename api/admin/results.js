@@ -5,7 +5,7 @@ import { verifyUser, isAdmin, handler, HttpError } from '../../lib/auth.js';
 // GET /api/admin/results?courseId=N  -> per-student summary + every evaluation row
 export default handler(async (req) => {
   const user = await verifyUser(req);
-  if (!isAdmin(user.email)) throw new HttpError(403, 'Lecturer access only.');
+  if (!(await isAdmin(user.email))) throw new HttpError(403, 'Lecturer access only.');
   const db = sql();
   const courseId = req.query.courseId ? Number(req.query.courseId) : null;
 

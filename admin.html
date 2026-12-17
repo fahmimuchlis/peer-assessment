@@ -65,6 +65,19 @@
         <span id="import-msg" class="text-xs"></span>
       </div>
     </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+      <h2 class="font-semibold">Manage lecturers</h2>
+      <p class="text-xs text-slate-500">Lecturers can open this dashboard, see every course and import students. Add their Gmail address; they can sign in straight away.</p>
+      <table class="w-full text-sm">
+        <tbody id="lecturers" class="divide-y divide-slate-100"></tbody>
+      </table>
+      <div class="flex items-center gap-2">
+        <input type="email" id="lect-email" placeholder="lecturer@gmail.com" class="border border-slate-300 rounded px-2 py-1.5 text-sm w-72">
+        <button onclick="addLecturer()" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs">Add lecturer</button>
+        <span id="lect-msg" class="text-xs"></span>
+      </div>
+    </div>
   </section>
 </div>
 
@@ -73,8 +86,8 @@ let idToken = null, current = null, courseList = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 
-async function api(path, body) {
-  const r = await fetch(path, { method: body ? 'POST' : 'GET',
+async function api(path, body, method) {
+  const r = await fetch(path, { method: method || (body ? 'POST' : 'GET'),
     headers: { Authorization: 'Bearer ' + idToken, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined });
   const j = await r.json();
@@ -102,6 +115,7 @@ async function onLogin(resp) {
       $('who').textContent = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))).email;
     } catch { /* display only */ }
     courseList = r.courses;
+    loadLecturers();
     $('courses').innerHTML = r.courses.map(c => `<tr>
       <td class="py-2 font-medium">${esc(c.name)}</td><td>${c.students}</td><td>${c.with_email}</td>
       <td>${c.submitted} / ${c.students}</td>
@@ -141,6 +155,26 @@ function exportRows() {
 }
 
 $('csvfile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('csv').value = await f.text(); });
+function renderLecturers(r) {
+  $('lecturers').innerHTML = r.lecturers.map(l => `<tr>
+    <td class="py-2">${esc(l.email)}${l.email === r.me ? ' <span class="text-xs text-slate-400">(you)</span>' : ''}</td>
+    <td class="text-xs text-slate-500">${l.main ? 'Main lecturer (set in Vercel)' : 'Added by ' + esc(l.added_by)}</td>
+    <td class="text-right">${!l.main && l.email !== r.me ? `<button onclick="removeLecturer('${esc(l.email)}')" class="text-red-600 underline text-xs">Remove</button>` : ''}</td></tr>`).join('');
+}
+function lectMsg(text, ok) { $('lect-msg').innerText = text; $('lect-msg').className = 'text-xs ' + (ok ? 'text-emerald-700' : 'text-red-700'); }
+async function loadLecturers() {
+  try { renderLecturers(await api('/api/admin/lecturers')); } catch (e) { lectMsg(e.message); }
+}
+async function addLecturer() {
+  const email = $('lect-email').value.trim();
+  if (!email) return;
+  try { renderLecturers(await api('/api/admin/lecturers', { email })); $('lect-email').value = ''; lectMsg('Added ' + email, true); }
+  catch (e) { lectMsg(e.message); }
+}
+async function removeLecturer(email) {
+  try { renderLecturers(await api('/api/admin/lecturers', { email }, 'DELETE')); lectMsg('Removed ' + email, true); }
+  catch (e) { lectMsg(e.message); }
+}
 function downloadTemplate() {
   const c = courseList[0] ? courseList[0].name : 'Digital Design Thinking [A]';
   download('student template.csv', [['course', 'name', 'email', 'group'],
