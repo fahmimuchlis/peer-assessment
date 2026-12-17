@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peer Assessment System</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:#4f46e5;cursor:pointer;transition:transform .1s ease}
+  input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+  input[type="range"]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:#4f46e5;cursor:pointer}
+</style>
+<script>
+  // ====== KONFIGURASI (isi dua nilai ini) ======
+  const GOOGLE_CLIENT_ID = '427756292900-81792ov9r2h3rkspn815aqbfmc83mnqp.apps.googleusercontent.com';
+  const API_URL = 'GANTI_DENGAN_URL_WEB_APP_APPS_SCRIPT/exec';
+</script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
+<div class="max-w-6xl mx-auto px-4 py-8">
+  <header class="text-center mb-8 border-b border-slate-200 pb-6">
+    <h1 class="text-2xl font-bold text-slate-900 mb-2">Peer Assessment Evaluation Form</h1>
+    <p class="text-sm text-slate-600">Adjust the sliders to evaluate team performance indicators on a continuous scale (0-100 Final Normalized Output)</p>
+  </header>
+
+  <!-- LOGIN -->
+  <section id="login-section" class="bg-white p-8 rounded-xl shadow-sm border border-slate-200 max-w-md mx-auto text-center space-y-4">
+    <h2 class="text-lg font-semibold text-slate-900">Sign in with your registered Google account</h2>
+    <p class="text-xs text-slate-500">Only email addresses registered by your lecturer can submit an evaluation.</p>
+    <div id="gsi-button" class="flex justify-center"></div>
+    <div id="login-status" class="text-xs text-slate-500"></div>
+    <div id="login-error" class="hidden p-3 bg-red-50 border border-red-200 text-red-800 rounded-md text-xs"></div>
+  </section>
+
+  <div id="login-indicator" class="hidden mb-6 text-center text-xs text-slate-500 bg-white p-2.5 rounded-lg shadow-sm border border-slate-200 max-w-md mx-auto">
+    Verified via Google: <span id="user-email" class="font-bold text-indigo-600"></span>
+    <button onclick="logout()" class="ml-2 text-slate-400 hover:text-red-600 underline">Sign out</button>
+  </div>
+
+  <!-- SETUP -->
+  <section id="setup-section" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200 max-w-2xl mx-auto space-y-5">
+    <h2 class="text-lg font-semibold text-indigo-900 border-l-4 border-indigo-600 pl-2">1. Class Settings & Identity</h2>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Select Course</label>
+        <select id="select-mk" onchange="pilihMK()" class="w-full px-3 py-2 border border-slate-300 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Your Name (Evaluator)</label>
+        <input id="nama-penilai" disabled class="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-slate-100 text-slate-700">
+        <p class="text-[11px] text-slate-400 mt-1">Taken from the registered list for your email; it cannot be changed.</p>
+      </div>
+      <div id="sudah-kirim" class="hidden p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-md text-sm"></div>
+      <div id="checkbox-kelompok-container" class="border border-slate-200 rounded-lg p-4 bg-slate-50">
+        <label class="block text-sm font-semibold text-slate-800 mb-2">Select Your Group Members (you are included automatically; your registered group is pre-selected, adjust if needed):</label>
+        <div id="checkbox-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-1 bg-white border border-slate-200 rounded-md"></div>
+      </div>
+      <div class="bg-amber-50 border border-amber-200 p-4 rounded-md text-xs text-amber-900 leading-relaxed">
+        <span class="font-bold">SLIDER MATRIX INSTRUCTIONS:</span>
+        <ul class="list-disc pl-5 mt-1 space-y-1">
+          <li>Use the continuous sliders to grade each member. Left is <strong>Min</strong>, center is <strong>Median</strong>, and right is <strong>Max</strong>.</li>
+          <li><span class="bg-amber-100 text-amber-800 font-bold px-1 rounded">Yellow Highlight:</span> Indicates questions that haven't been touched yet. You must adjust the slider to clear the block.</li>
+          <li>The system will automatically convert and normalize the final output to a <strong>0–100 scale</strong>.</li>
+          <li><span class="font-bold text-red-700">STRICT RULE:</span> The highest final score can only be earned exclusively by <strong>one member</strong> in the group. No ties are allowed for the top rank.</li>
+        </ul>
+      </div>
+      <div id="setup-error" class="hidden p-3 bg-red-50 border border-red-200 text-red-800 rounded-md text-xs"></div>
+      <button id="btn-matrix" onclick="generateMatrix()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-md text-sm transition cursor-pointer shadow-sm">Open Group Evaluation Matrix</button>
+    </div>
+  </section>
+
+  <!-- QUESTIONNAIRE -->
+  <section id="questionnaire-section" class="hidden space-y-6 mt-6">
+    <div class="bg-indigo-900 text-white p-4 rounded-xl shadow-sm flex justify-between items-center text-xs">
+      <div>
+        <p class="opacity-90">Course: <span id="label-mk" class="font-bold"></span></p>
+        <p class="opacity-90 mt-0.5">Evaluator: <span id="label-user" class="font-bold"></span></p>
+      </div>
+      <div class="bg-indigo-800 px-2.5 py-1 rounded border border-indigo-700 font-medium">Continuous Scale (1.0 to 4.0) &rarr; Normalized to 100 Max</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 max-h-[70vh] overflow-auto relative">
+      <table class="w-full border-collapse text-left min-w-[850px] table-fixed">
+        <colgroup><col class="w-[350px]"></colgroup>
+        <thead class="sticky top-0 z-20 bg-white"><tr id="matrix-head"></tr></thead>
+        <tbody id="matrix-body" class="divide-y divide-slate-200 text-sm"></tbody>
+      </table>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <h3 class="text-sm font-semibold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-2">2. Qualitative Feedback & Comments (Optional)</h3>
+      <p class="text-xs text-slate-500 mb-4">Provide descriptive notes regarding contributions or areas for improvement for each member if necessary.</p>
+      <div id="comments" class="space-y-4"></div>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <h3 class="font-semibold text-slate-900 mb-3 uppercase tracking-wider text-xs">Live Final Score Summary (Normalized Scale: 0 - 100)</h3>
+      <div id="rekap" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <div id="error-message" class="hidden mb-4 p-4 bg-red-50 border border-red-200 text-red-900 rounded-md text-sm"></div>
+      <div id="success-message" class="hidden mb-4 p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-md text-sm font-medium"></div>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="hitungDanValidasi(true)" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-medium py-2.5 px-4 rounded-md text-sm cursor-pointer">1. Validate Final Scores</button>
+        <button id="btn-submit" onclick="kirim()" disabled class="flex-1 bg-emerald-600 opacity-50 cursor-not-allowed text-white font-medium py-2.5 px-4 rounded-md text-sm">2. Submit Evaluation</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const PERTANYAAN = [
+  "Able to discuss a topic and defend their point of view.",
+  "Attends every lecture and arrives on time.",
+  "Studies and prepares for each lecture.",
+  "Puts forth their best effort in every lecture and assignment.",
+  "Always enthusiastic to participate in discussions.",
+  "Open to criticism and accepts feedback with an open mind.",
+  "Uses feedback to improve their attitude/work.",
+  "Participates actively in presentations.",
+  "Shares important and valuable information with the group.",
+  "Demonstrates responsibility and commitment.",
+  "Submits assignments on time.",
+  "Attends every group meeting and arrives on time.",
+  "Works as hard as other group members.",
+  "Helps classmates who are lagging behind.",
+  "Works toward achieving the group's learning objectives.",
+  "Listens attentively to classmates.",
+  "Respects the opinions of others.",
+  "Demonstrates responsibility and commitment in all team tasks.",
+  "Provides feedback to classmates constructively and in a friendly manner."
+];
+
+let idToken = null, profil = null, kursus = null, anggota = [], disentuh = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
+const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
+function pesan(id, html) { $(id).innerHTML = html; show(id, !!html); }
+
+async function api(body) {
+  const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ ...body, idToken }) });
+  return res.json();
+}
+
+// ---------- LOGIN ----------
+window.addEventListener('load', () => {
+  const tunggu = setInterval(() => {
+    if (!window.google?.accounts?.id) return;
+    clearInterval(tunggu);
+    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onLogin, auto_select: true });
+    google.accounts.id.renderButton($('gsi-button'), { theme: 'outline', size: 'large', text: 'signin_with' });
+    google.accounts.id.prompt();
+  }, 100);
+});
+
+let kirimTertunda = false;
+async function onLogin(resp) {
+  idToken = resp.credential;
+  if (profil) { // login ulang saat sesi habis: jangan reset form
+    if (kirimTertunda) { kirimTertunda = false; kirim(); }
+    return;
+  }
+  pesan('login-error', '');
+  $('login-status').innerText = 'Checking your registration...';
+  try {
+    const r = await api({ action: 'me' });
+    $('login-status').innerText = '';
+    if (!r.ok) { idToken = null; pesan('login-error', esc(r.message)); return; }
+    profil = r;
+    $('user-email').innerText = r.email;
+    show('login-section', false); show('login-indicator'); show('setup-section');
+    const sel = $('select-mk');
+    sel.innerHTML = r.courses.map((c, i) => `<option value="${i}">${esc(c.mataKuliah)}</option>`).join('');
+    pilihMK();
+  } catch (e) {
+    $('login-status').innerText = '';
+    pesan('login-error', 'Cannot reach the server: ' + esc(e.message));
+  }
+}
+
+function logout() {
+  google.accounts.id.disableAutoSelect();
+  location.reload();
+}
+
+// ---------- SETUP ----------
+function pilihMK() {
+  kursus = profil.courses[Number($('select-mk').value)];
+  $('nama-penilai').value = kursus.namaSaya;
+  show('questionnaire-section', false);
+  pesan('setup-error', '');
+  const terkunci = kursus.sudahKirim && !profil.allowResubmit;
+  pesan('sudah-kirim', kursus.sudahKirim
+    ? (terkunci ? 'You have already submitted an evaluation for this course. Thank you!'
+                : 'You have submitted before. Submitting again will add new rows.') : '');
+  show('checkbox-kelompok-container', !terkunci);
+  $('btn-matrix').disabled = terkunci;
+  $('btn-matrix').classList.toggle('opacity-50', terkunci);
+  $('checkbox-list').innerHTML = kursus.mahasiswa.map((nama, i) => {
+    const saya = nama === kursus.namaSaya;
+    const sekelompok = !saya && kursus.kelompokSaya && kursus.kelompok?.[nama] === kursus.kelompokSaya;
+    return `<label class="flex items-center space-x-2 p-2 hover:bg-slate-50 rounded text-xs text-slate-700 cursor-pointer">
+      <input type="checkbox" data-i="${i}" class="chk-mhs rounded w-4 h-4" ${saya ? 'checked disabled' : sekelompok ? 'checked' : ''}>
+      <span>${esc(nama)}${saya ? ' <em class="text-indigo-600">(you)</em>' : ''}${kursus.kelompok?.[nama] ? ` <span class="text-slate-400">· Group ${esc(kursus.kelompok[nama])}</span>` : ''}</span></label>`;
+  }).join('');
+}
+
+function generateMatrix() {
+  anggota = [...document.querySelectorAll('.chk-mhs:checked')].map(cb => kursus.mahasiswa[cb.dataset.i]);
+  if (anggota.length < 2) { pesan('setup-error', 'Please select at least one other group member.'); return; }
+  pesan('setup-error', '');
+  $('label-mk').innerText = kursus.mataKuliah;
+  $('label-user').innerText = kursus.namaSaya;
+
+  $('matrix-head').innerHTML = `<th class="p-4 bg-slate-100 text-xs font-bold text-slate-700 uppercase sticky left-0 top-0 z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Indicator / Performance Criteria</th>` +
+    anggota.map(n => `<th class="p-4 bg-slate-100 text-xs font-bold text-center text-slate-800 sticky top-0 z-20">
+      <div class="truncate max-w-[180px] mx-auto" title="${esc(n)}">${esc(n)}</div>
+      ${n === kursus.namaSaya ? '<span class="text-[9px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full font-normal block mt-1 w-max mx-auto">Myself</span>' : ''}</th>`).join('');
+
+  disentuh = {};
+  $('matrix-body').innerHTML = PERTANYAAN.map((p, q) => {
+    let row = `<tr id="row_q${q}" class="bg-amber-50/70 transition-colors">
+      <td class="p-4 text-xs font-semibold text-slate-700 border-r border-slate-100 sticky left-0 bg-inherit z-10"><span class="font-bold text-indigo-600">${q + 1}.</span> ${esc(p)}</td>`;
+    anggota.forEach((_, m) => {
+      disentuh[`${q}_${m}`] = false;
+      row += `<td class="p-4 text-center align-middle bg-inherit"><div class="space-y-1.5 px-2">
+        <div class="flex justify-between text-[9px] text-slate-400 font-bold px-1 select-none"><span>Min</span><span id="mid_${q}_${m}" class="text-indigo-400 opacity-60">Median</span><span>Max</span></div>
+        <input type="range" min="1.0" max="4.0" step="0.1" value="2.5" id="s_${q}_${m}" oninput="geser(${q},${m})" class="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+      </div></td>`;
+    });
+    return row + '</tr>';
+  }).join('');
+
+  $('comments').innerHTML = anggota.map((n, m) => `<div>
+    <label class="block text-xs font-medium text-slate-700 mb-1">Feedback for: <span class="text-indigo-600 font-bold">${esc(n)}</span></label>
+    <textarea id="c_${m}" rows="2" class="w-full px-3 py-1.5 border border-slate-300 rounded-md text-xs" placeholder="Write qualitative comments here (optional)..."></textarea></div>`).join('');
+
+  $('rekap').innerHTML = anggota.map((n, m) => `<div class="p-3 bg-slate-50 rounded-lg border border-slate-200 text-center">
+    <div class="text-xs text-slate-600 truncate font-medium">${esc(n)}</div>
+    <div class="text-lg font-bold text-slate-800 mt-1"><span id="t_${m}">0.00</span> <span class="text-xs font-normal text-slate-400">/100</span></div></div>`).join('');
+
+  pesan('error-message', ''); pesan('success-message', '');
+  show('questionnaire-section');
+  $('questionnaire-section').scrollIntoView({ behavior: 'smooth' });
+  hitungDanValidasi(false);
+}
+
+function geser(q, m) {
+  disentuh[`${q}_${m}`] = true;
+  $(`mid_${q}_${m}`).classList.add('opacity-0');
+  if (anggota.every((_, i) => disentuh[`${q}_${i}`])) {
+    $(`row_q${q}`).classList.remove('bg-amber-50/70');
+    $(`row_q${q}`).classList.add('bg-white', 'hover:bg-slate-50');
+  }
+  hitungDanValidasi(false);
+}
+
+function skorAnggota(m) {
+  const skor = PERTANYAAN.map((_, q) => parseFloat($(`s_${q}_${m}`).value));
+  const raw = skor.reduce((a, b) => a + b, 0);
+  const total = Math.max(0, parseFloat((((raw - 19) / 57) * 100).toFixed(2)));
+  return { skor, total };
+}
+
+function setSubmit(on) {
+  const b = $('btn-submit');
+  b.disabled = !on;
+  b.classList.toggle('opacity-50', !on); b.classList.toggle('cursor-not-allowed', !on); b.classList.toggle('cursor-pointer', on);
+}
+
+function hitungDanValidasi(manual) {
+  if (manual) { pesan('error-message', ''); pesan('success-message', ''); }
+  const belum = Object.values(disentuh).some(v => !v);
+  const totals = anggota.map((_, m) => { const t = skorAnggota(m).total; $(`t_${m}`).innerText = t.toFixed(2); return t; });
+
+  if (belum) {
+    if (manual) pesan('error-message', "<strong>Validation Failed!</strong> Please adjust the sliders for the highlighted <span class='bg-amber-100 px-1 rounded font-bold'>yellow rows</span>. Every indicator for each member must be actively evaluated.");
+    setSubmit(false); return false;
+  }
+  const maks = Math.max(...totals);
+  const seri = totals.filter(t => t === maks).length;
+  if (anggota.length > 1 && seri > 1) {
+    if (manual) pesan('error-message', `<strong>Rule Violation!</strong> There are ${seri} members tied for the highest score (${maks.toFixed(2)} / 100). The top score must go to <strong>only one individual</strong>. Please adjust one of the sliders slightly to break the tie.`);
+    setSubmit(false); return false;
+  }
+  if (manual) pesan('success-message', "<strong>Validation Successful!</strong> All evaluation rules are met. You may now click 'Submit Evaluation'.");
+  setSubmit(true); return true;
+}
+
+async function kirim() {
+  if (!hitungDanValidasi(false)) return;
+  const b = $('btn-submit');
+  b.innerText = 'Submitting Data...'; setSubmit(false);
+  const payload = {
+    action: 'submit',
+    mataKuliah: kursus.mataKuliah,
+    dataAnggota: anggota.map((nama, m) => ({ nama, skor: skorAnggota(m).skor, komentar: $(`c_${m}`).value.trim() }))
+  };
+  try {
+    const r = await api(payload);
+    if (!r.ok) throw new Error(r.message);
+    show('questionnaire-section', false);
+    kursus.sudahKirim = true;
+    pilihMK();
+    pesan('sudah-kirim', 'Evaluation submitted successfully! Thank you for your objective participation.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) {
+    pesan('error-message', 'Failed to save: ' + esc(e.message));
+    if (/login/i.test(e.message)) {
+      // Sesi Google habis (token berlaku ±1 jam). Login ulang tanpa kehilangan isian.
+      kirimTertunda = true;
+      $('error-message').insertAdjacentHTML('beforeend', '<div class="mt-2">Sign in again to continue. Your answers are kept:</div><div id="relogin" class="mt-2"></div>');
+      google.accounts.id.renderButton($('relogin'), { theme: 'outline', size: 'medium' });
+    }
+    setSubmit(true);
+  } finally {
+    b.innerText = '2. Submit Evaluation';
+  }
+}
+</script>
+</body>
+</html>
