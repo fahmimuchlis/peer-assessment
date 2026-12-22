@@ -62,6 +62,8 @@
           <tbody id="summary"></tbody>
         </table>
       </div>
+      <p class="text-xs text-slate-500">Click a student's name to read the feedback they received (evaluator names are hidden).</p>
+      <div id="feedback" class="hidden border border-[#b4b4b4] p-3 text-sm"></div>
       </div>
     </div>
 
@@ -187,11 +189,29 @@ async function openCourse(i) {
   current = { id, name, ...r };
   $('detail-title').innerText = name;
   $('summary').innerHTML = r.summary.map(s => `<tr>
-    <td class="py-1.5">${esc(s.group_no)}</td><td>${esc(s.name)}</td><td class="text-xs text-slate-500">${esc(s.email) || '<span class="text-red-600">no email</span>'}</td>
+    <td class="py-1.5">${esc(s.group_no)}</td><td><button type="button" onclick="showFeedback(${s.id})" class="text-left text-[#3463c0] underline">${esc(s.name)}</button></td><td class="text-xs text-slate-500">${esc(s.email) || '<span class="text-red-600">no email</span>'}</td>
     <td>${s.submitted ? '✓' : '<span class="text-amber-600">not yet</span>'}</td><td>${s.times_evaluated}</td>
     <td class="font-semibold">${s.final_score ?? '–'}</td></tr>`).join('');
+  $('feedback').classList.add('hidden');
   $('detail').classList.remove('hidden');
   $('detail').scrollIntoView({ behavior: 'smooth' });
+}
+
+/** Shows the feedback a student received. Evaluator identities and timestamps are not shown. */
+function showFeedback(studentId) {
+  const s = current.summary.find(x => x.id === studentId);
+  if (!s) return;
+  const items = current.rows
+    .filter(r => r.evaluatee === s.name && String(r.comment || '').trim())
+    .map(r => ({ self: r.evaluator === r.evaluatee, total: r.total, text: String(r.comment).trim() }))
+    .sort((a, b) => a.text.localeCompare(b.text));   // sorted by text so order does not reveal who wrote what
+  $('feedback').innerHTML = `<div class="font-semibold mb-2">${esc(s.name)} <span class="font-normal text-slate-500">– ${items.length} comment${items.length === 1 ? '' : 's'}</span></div>`
+    + (items.length ? items.map(i => `<div class="border-t border-slate-200 py-2">
+        <div class="text-xs text-slate-500">${i.self ? 'Self-assessment' : 'Peer'} · score given ${i.total}</div>
+        <div class="whitespace-pre-wrap">${esc(i.text)}</div></div>`).join('')
+      : '<div class="text-xs text-slate-500">No comments yet.</div>');
+  $('feedback').classList.remove('hidden');
+  $('feedback').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function download(name, rows) {
