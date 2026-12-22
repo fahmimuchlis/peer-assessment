@@ -3,101 +3,41 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Peer Assessment Evaluation Form</title>
+<title>Peer Assessment</title>
 <meta name="theme-color" content="#3463c0">
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <link rel="stylesheet" href="style.css">
-<script>
-  // OAuth Client ID (Google Cloud project peer-assessment-web)
-  const GOOGLE_CLIENT_ID = '427756292900-81792ov9r2h3rkspn815aqbfmc83mnqp.apps.googleusercontent.com';
-</script>
+<style>
+  .role-grid { display: grid; gap: 12px; margin-top: 4px; }
+  .role-btn { display: block; text-decoration: none; color: inherit; border: 1px solid var(--pa-line); background: #fff; padding: 14px 16px; min-height: 44px; }
+  .role-btn:hover, .role-btn:focus-visible { background: var(--pa-grey); border-color: var(--pa-blue); outline: none; }
+  .role-btn b { display: block; font-size: 16px; color: var(--pa-blue); }
+  .role-btn span { font-size: 12px; color: #4b5563; }
+</style>
 </head>
 <body>
 <header class="pa-header">
-  <h1>Peer Assessment Evaluation Form</h1>
-  <div id="user-box" class="pa-user hidden">
-    <div>
-      <div class="em" id="user-email"></div>
-      <div class="role"><span id="user-role">Student</span>
-        · <a id="admin-link" href="admin.html" class="hidden">Lecturer page</a>
-        <button onclick="logout()">Sign out</button></div>
-    </div>
-    <img id="user-pic" class="pa-avatar" alt="" referrerpolicy="no-referrer">
-  </div>
+  <h1>Peer Assessment</h1>
 </header>
 
 <main class="pa-main">
-  <!-- LOGIN -->
-  <section id="login-section" class="pa-card">
-    <div class="pa-card-h">Sign in</div>
-    <div class="pa-card-b" style="text-align:center">
-      <p style="margin:0 0 12px">Sign in with the Google account registered by your lecturer.</p>
-      <div id="gsi-button" style="display:flex;justify-content:center"></div>
-      <div id="login-status" class="pa-hint"></div>
-      <div id="login-error" class="msg err hidden"></div>
-    </div>
-  </section>
-
-  <!-- SETUP -->
-  <section id="setup-section" class="hidden">
-    <div class="pa-card">
-      <div class="pa-card-h">1. Class Settings &amp; Identity</div>
-      <div class="pa-card-b">
-        <label class="pa-label" for="select-mk">Course</label>
-        <select id="select-mk" onchange="pilihMK()" class="pa-select"></select>
-        <div style="height:12px"></div>
-        <label class="pa-label" for="nama-penilai">Your name (evaluator)</label>
-        <input id="nama-penilai" disabled class="pa-input">
-        <div class="pa-hint">Taken from the registered list for your email.</div>
-        <div id="sudah-kirim" class="msg ok hidden"></div>
+  <section class="pa-card">
+    <div class="pa-card-h">Who are you?</div>
+    <div class="pa-card-b">
+      <div class="role-grid">
+        <a class="role-btn" href="mahasiswa.html">
+          <b>Mahasiswa</b>
+          <span>Fill in the peer assessment form for your group.</span>
+        </a>
+        <a class="role-btn" href="admin.html?role=dosen">
+          <b>Dosen</b>
+          <span>See scores, progress and feedback for the courses.</span>
+        </a>
+        <a class="role-btn" href="admin.html?role=admin">
+          <b>Admin</b>
+          <span>Everything a lecturer sees, plus import students, edit courses and manage lecturers.</span>
+        </a>
       </div>
-    </div>
-
-    <div id="checkbox-kelompok-container" class="pa-card">
-      <div class="pa-card-h">Group members</div>
-      <div class="pa-card-b grey">
-        <div class="pa-hint" style="margin:0 0 8px">You are included automatically. Your registered group is pre-selected; tick or untick to adjust.</div>
-        <div id="checkbox-list" style="max-height:320px;overflow-y:auto;background:#fff;border:1px solid var(--pa-line)"></div>
-      </div>
-    </div>
-
-    <div id="how-to" class="pa-card">
-      <div class="pa-card-h">How to score</div>
-      <div class="pa-card-b" style="font-size:13px;line-height:1.5">
-        <ul style="margin:0;padding-left:18px">
-          <li>Slide left for <b>1.0 (min)</b>, right for <b>4.0 (max)</b>.</li>
-          <li>Move <b>every</b> slider for every member, yourself included. Untouched sliders show a hollow dot.</li>
-          <li>Scores are converted to a <b>0–100</b> scale.</li>
-          <li><b>Only one member</b> may have the highest score; no ties at the top.</li>
-        </ul>
-      </div>
-    </div>
-    <div id="setup-error" class="msg err hidden"></div>
-    <button id="btn-matrix" onclick="generateMatrix()" class="btn block" style="margin-top:14px">Start evaluation</button>
-  </section>
-
-  <!-- QUESTIONNAIRE -->
-  <section id="questionnaire-section" class="hidden">
-    <div class="pa-card">
-      <div class="pa-card-h">2. Evaluate each member</div>
-      <div class="pa-card-b" style="padding-bottom:6px">
-        <div style="font-size:12px;color:#374151">Course: <b id="label-mk"></b><br>Evaluator: <b id="label-user"></b></div>
-      </div>
-      <div id="member-tabs" style="position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--pa-line);display:flex;gap:6px;overflow-x:auto;padding:8px 12px"></div>
-      <div id="panels"></div>
-    </div>
-
-    <div class="pa-card">
-      <div class="pa-card-h">3. Final scores (0–100)</div>
-      <div class="pa-card-b grey">
-        <div id="rekap"></div>
-        <div id="error-message" class="msg err hidden"></div>
-        <div id="success-message" class="msg ok hidden"></div>
-        <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
-          <button onclick="hitungDanValidasi(true)" class="btn" style="flex:1">Check scores</button>
-          <button id="btn-submit" onclick="kirim()" disabled class="btn" style="flex:1">Submit evaluation</button>
-        </div>
-      </div>
+      <div class="pa-hint" style="margin-top:12px">You sign in with Google on the next page. Only registered accounts get access. <a href="privacy.html">Privacy</a></div>
     </div>
   </section>
 </main>
@@ -106,265 +46,5 @@
   <img class="pa-logo" src="logo-arsitektur-white.png" alt="ITS – Departemen Arsitektur" width="260" height="40">
   <div class="pa-address">Department of Architecture<br>Faculty of Civil, Planning, and Geo Engineering<br>Institut Teknologi Sepuluh Nopember<br>2026</div>
 </footer>
-
-<script>
-const PERTANYAAN = [
-  "Able to discuss a topic and defend their point of view.",
-  "Attends every lecture and arrives on time.",
-  "Studies and prepares for each lecture.",
-  "Puts forth their best effort in every lecture and assignment.",
-  "Always enthusiastic to participate in discussions.",
-  "Open to criticism and accepts feedback with an open mind.",
-  "Uses feedback to improve their attitude/work.",
-  "Participates actively in presentations.",
-  "Shares important and valuable information with the group.",
-  "Demonstrates responsibility and commitment.",
-  "Submits assignments on time.",
-  "Attends every group meeting and arrives on time.",
-  "Works as hard as other group members.",
-  "Helps classmates who are lagging behind.",
-  "Works toward achieving the group's learning objectives.",
-  "Listens attentively to classmates.",
-  "Respects the opinions of others.",
-  "Demonstrates responsibility and commitment in all team tasks.",
-  "Provides feedback to classmates constructively and in a friendly manner."
-];
-
-let idToken = null, profil = null, kursus = null, anggota = [], disentuh = {};
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
-const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
-function pesan(id, html) { $(id).innerHTML = html; show(id, !!html); }
-
-async function api(path, body) {
-  const res = await fetch(path, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'Authorization': 'Bearer ' + idToken, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined
-  });
-  return res.json();
-}
-
-// ---------- LOGIN ----------
-window.addEventListener('load', () => {
-  const tunggu = setInterval(() => {
-    if (!window.google?.accounts?.id) return;
-    clearInterval(tunggu);
-    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onLogin, auto_select: true });
-    google.accounts.id.renderButton($('gsi-button'), { theme: 'outline', size: 'large', text: 'signin_with' });
-    google.accounts.id.prompt();
-  }, 100);
-});
-
-let kirimTertunda = false;
-async function onLogin(resp) {
-  idToken = resp.credential;
-  if (profil) { // login ulang saat sesi habis: jangan reset form
-    if (kirimTertunda) { kirimTertunda = false; kirim(); }
-    return;
-  }
-  pesan('login-error', '');
-  $('login-status').innerText = 'Checking your registration...';
-  try {
-    const r = await api('/api/me');
-    $('login-status').innerText = '';
-    if (!r.ok) { idToken = null; pesan('login-error', esc(r.message)); return; }
-    profil = r;
-    $('user-email').textContent = r.email;
-    const jwt = decodeJwt(idToken);
-    if (jwt.picture) $('user-pic').src = jwt.picture;
-    $('user-role').textContent = r.courses.length ? 'Student' : 'Lecturer';
-    show('login-section', false); show('user-box');
-    if (r.isAdmin) show('admin-link');
-    if (r.courses.length === 0) { // lecturer without a student row
-      location.href = 'admin.html'; return;
-    }
-    show('setup-section');
-    const sel = $('select-mk');
-    sel.innerHTML = r.courses.map((c, i) => `<option value="${i}">${esc(c.course)}</option>`).join('');
-    pilihMK();
-  } catch (e) {
-    $('login-status').innerText = '';
-    pesan('login-error', 'Cannot reach the server: ' + esc(e.message));
-  }
-}
-
-function decodeJwt(t) {
-  try { const b = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(b + '='.repeat((4 - b.length % 4) % 4))))); }
-  catch { return {}; }
-}
-
-function logout() {
-  google.accounts.id.disableAutoSelect();
-  location.reload();
-}
-
-// ---------- SETUP ----------
-function pilihMK() {
-  kursus = profil.courses[Number($('select-mk').value)];
-  $('nama-penilai').value = kursus.me.name;
-  show('questionnaire-section', false);
-  pesan('setup-error', '');
-  const terkunci = kursus.submitted && !profil.allowResubmit;
-  pesan('sudah-kirim', kursus.submitted
-    ? (terkunci ? 'You have already submitted an evaluation for this course. Thank you!'
-                : 'You have submitted before. Submitting again will add new rows.') : '');
-  show('checkbox-kelompok-container', !terkunci);
-  $('btn-matrix').disabled = terkunci;
-  show('how-to', !terkunci); show('btn-matrix', !terkunci);
-  // own group first, then the rest
-  const urut = kursus.students.map((st, i) => ({ st, i }))
-    .sort((a, b) => (b.st.id === kursus.me.id) - (a.st.id === kursus.me.id)
-      || ((kursus.me.group && b.st.group === kursus.me.group) - (kursus.me.group && a.st.group === kursus.me.group)));
-  $('checkbox-list').innerHTML = urut.map(({ st, i }) => {
-    const saya = st.id === kursus.me.id;
-    const sekelompok = !saya && kursus.me.group && st.group === kursus.me.group;
-    return `<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #eee;font-size:14px;cursor:pointer">
-      <input type="checkbox" data-i="${i}" class="chk-mhs" style="width:20px;height:20px;flex:none" ${saya ? 'checked disabled' : sekelompok ? 'checked' : ''}>
-      <span style="flex:1">${esc(st.name)}${saya ? ' <i style="color:var(--pa-blue)">(you)</i>' : ''}</span>
-      ${st.group ? `<span style="font-size:11px;color:#6b7280;white-space:nowrap">Group ${esc(st.group)}</span>` : ''}</label>`;
-  }).join('');
-}
-
-let aktif = 0;
-const jumlahDisentuh = m => PERTANYAAN.filter((_, q) => disentuh[`${q}_${m}`]).length;
-
-function generateMatrix() {
-  anggota = [...document.querySelectorAll('.chk-mhs:checked')].map(cb => kursus.students[cb.dataset.i]);
-  // put the evaluator first
-  anggota.sort((a, b) => (b.id === kursus.me.id) - (a.id === kursus.me.id));
-  if (anggota.length < 2) { pesan('setup-error', 'Please select at least one other group member.'); return; }
-  pesan('setup-error', '');
-  $('label-mk').textContent = kursus.course;
-  $('label-user').textContent = kursus.me.name;
-
-  disentuh = {};
-  $('panels').innerHTML = anggota.map((st, m) => {
-    const qs = PERTANYAAN.map((p, q) => {
-      disentuh[`${q}_${m}`] = false;
-      return `<div id="q_${q}_${m}" class="untouched" style="padding:12px;border-top:1px solid #e5e7eb">
-        <div style="font-size:14px;line-height:1.4"><b style="color:var(--pa-blue)">${q + 1}.</b> ${esc(p)}</div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
-          <span style="font-size:11px;color:#6b7280">1</span>
-          <input type="range" min="1.0" max="4.0" step="0.1" value="2.5" id="s_${q}_${m}" oninput="geser(${q},${m})" class="pa-range" aria-label="${esc(st.name)}, question ${q + 1}">
-          <span style="font-size:11px;color:#6b7280">4</span>
-          <span id="v_${q}_${m}" style="min-width:34px;text-align:center;font-weight:700;font-size:14px;color:#9ca3af">–</span>
-        </div></div>`;
-    }).join('');
-    const next = m < anggota.length - 1
-      ? `<button class="btn ghost block" onclick="pilihAnggota(${m + 1}, true)">Next: ${esc(anggota[m + 1].name)} →</button>`
-      : `<button class="btn ghost block" onclick="$('rekap').scrollIntoView({behavior:'smooth'})">Go to final scores ↓</button>`;
-    return `<div id="panel_${m}" class="hidden">
-      <div style="padding:10px 12px;background:var(--pa-grey);font-size:13px"><b>${esc(st.name)}</b>${st.id === kursus.me.id ? ' (yourself)' : ''}</div>
-      ${qs}
-      <div style="padding:12px;border-top:1px solid #e5e7eb">
-        <label class="pa-label" for="c_${m}">Feedback for ${esc(st.name)} (optional)</label>
-        <textarea id="c_${m}" rows="3" class="pa-textarea" placeholder="Contributions, strengths, areas to improve..."></textarea>
-      </div>
-      <div style="padding:0 12px 12px">${next}</div></div>`;
-  }).join('');
-
-  $('rekap').innerHTML = anggota.map((st, m) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #ddd;font-size:14px">
-    <span>${esc(st.name)}</span><span><b id="t_${m}">0.00</b> <span style="font-size:11px;color:#6b7280">/100</span></span></div>`).join('');
-
-  pesan('error-message', ''); pesan('success-message', '');
-  show('questionnaire-section');
-  pilihAnggota(0, false);
-  hitungDanValidasi(false);
-  $('questionnaire-section').scrollIntoView({ behavior: 'smooth' });
-}
-
-function renderTabs() {
-  $('member-tabs').innerHTML = anggota.map((st, m) => {
-    const n = jumlahDisentuh(m), selesai = n === PERTANYAAN.length;
-    const gaya = m === aktif ? 'background:var(--pa-blue);color:#fff;border-color:var(--pa-blue)'
-      : selesai ? 'background:var(--pa-sky);color:#000;border-color:var(--pa-sky)' : 'background:#fff;color:#111';
-    return `<button onclick="pilihAnggota(${m}, true)" style="flex:none;border:1px solid var(--pa-line);padding:6px 10px;font-size:12px;cursor:pointer;${gaya}">
-      ${esc(st.name.split(' ')[0])}${st.id === kursus.me.id ? ' (you)' : ''}<br><span style="font-size:10px;opacity:.85">${selesai ? '✓ done' : n + '/' + PERTANYAAN.length}</span></button>`;
-  }).join('');
-}
-
-function pilihAnggota(m, gulir) {
-  aktif = m;
-  anggota.forEach((_, i) => show(`panel_${i}`, i === m));
-  renderTabs();
-  $('member-tabs').children[m]?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  if (gulir) $('member-tabs').scrollIntoView({ behavior: 'smooth' });
-}
-
-function geser(q, m) {
-  const pertama = !disentuh[`${q}_${m}`];
-  disentuh[`${q}_${m}`] = true;
-  $(`q_${q}_${m}`).classList.remove('untouched');
-  $(`v_${q}_${m}`).textContent = parseFloat($(`s_${q}_${m}`).value).toFixed(1);
-  $(`v_${q}_${m}`).style.color = '#111';
-  if (pertama) renderTabs();
-  hitungDanValidasi(false);
-}
-
-function skorAnggota(m) {
-  const skor = PERTANYAAN.map((_, q) => parseFloat($(`s_${q}_${m}`).value));
-  const raw = skor.reduce((a, b) => a + b, 0);
-  const total = Math.max(0, parseFloat((((raw - 19) / 57) * 100).toFixed(2)));
-  return { skor, total };
-}
-
-function setSubmit(on) { $('btn-submit').disabled = !on; }
-
-function hitungDanValidasi(manual) {
-  if (manual) { pesan('error-message', ''); pesan('success-message', ''); }
-  const totals = anggota.map((_, m) => { const t = skorAnggota(m).total; $(`t_${m}`).textContent = t.toFixed(2); return t; });
-  const kurang = anggota.map((st, m) => ({ st, m, sisa: PERTANYAAN.length - jumlahDisentuh(m) })).filter(x => x.sisa > 0);
-
-  if (kurang.length) {
-    if (manual) {
-      pesan('error-message', '<b>Not finished yet.</b> Move every slider for: ' +
-        kurang.map(x => `${esc(x.st.name)} (${x.sisa} left)`).join(', ') + '.');
-      const m = kurang[0].m, q = PERTANYAAN.findIndex((_, i) => !disentuh[`${i}_${m}`]);
-      pilihAnggota(m, false);
-      $(`q_${q}_${m}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    setSubmit(false); return false;
-  }
-  const maks = Math.max(...totals);
-  const seri = totals.filter(t => t === maks).length;
-  if (anggota.length > 1 && seri > 1) {
-    if (manual) pesan('error-message', `<b>Tie at the top.</b> ${seri} members share the highest score (${maks.toFixed(2)}). Only one member may have the top score; adjust a slider slightly.`);
-    setSubmit(false); return false;
-  }
-  if (manual) pesan('success-message', '<b>All good.</b> You can now submit your evaluation.');
-  setSubmit(true); return true;
-}
-
-async function kirim() {
-  if (!hitungDanValidasi(false)) return;
-  const b = $('btn-submit');
-  b.textContent = 'Submitting...'; setSubmit(false);
-  const payload = {
-    courseId: kursus.courseId,
-    members: anggota.map((st, m) => ({ id: st.id, scores: skorAnggota(m).skor, comment: $(`c_${m}`).value.trim() }))
-  };
-  try {
-    const r = await api('/api/submit', payload);
-    if (!r.ok) throw new Error(r.message);
-    show('questionnaire-section', false);
-    kursus.submitted = true;
-    pilihMK();
-    pesan('sudah-kirim', 'Evaluation submitted successfully! Thank you for your objective participation.');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  } catch (e) {
-    pesan('error-message', 'Failed to save: ' + esc(e.message));
-    if (/sign in|login/i.test(e.message)) {
-      // Sesi Google habis (token berlaku ±1 jam). Login ulang tanpa kehilangan isian.
-      kirimTertunda = true;
-      $('error-message').insertAdjacentHTML('beforeend', '<div style="margin-top:8px">Sign in again to continue. Your answers are kept:</div><div id="relogin" style="margin-top:8px"></div>');
-      google.accounts.id.renderButton($('relogin'), { theme: 'outline', size: 'medium' });
-    }
-    setSubmit(true);
-  } finally {
-    b.textContent = 'Submit evaluation';
-  }
-}
-</script>
 </body>
 </html>

@@ -14,18 +14,18 @@
 </head>
 <body>
 <header class="pa-header">
-  <h1>Peer Assessment · Lecturer</h1>
+  <h1 id="page-title">Peer Assessment · Lecturer</h1>
   <div class="pa-user">
     <div>
       <div class="em" id="who"></div>
-      <div class="role">Dosen team teaching · <a href="index.html">Student form</a></div>
+      <div class="role"><span id="role-label">Admin</span> · <a href="mahasiswa.html">Student form</a> · <a href="index.html">Change role</a></div>
     </div>
     <img id="who-pic" class="pa-avatar" alt="" referrerpolicy="no-referrer">
   </div>
 </header>
 <main class="pa-main wide">
   <section id="login" class="pa-card" style="max-width:600px;margin-left:auto;margin-right:auto">
-    <div class="pa-card-h">Sign in with a lecturer account</div>
+    <div class="pa-card-h" id="login-title">Sign in with a lecturer account</div>
     <div class="pa-card-b" style="text-align:center">
       <div id="gsi" class="flex justify-center"></div>
       <div id="login-err" class="msg err hidden"></div>
@@ -67,7 +67,7 @@
       </div>
     </div>
 
-    <div class="pa-card">
+    <div class="pa-card" id="import-card">
       <div class="pa-card-h">Add or update students</div>
       <div class="pa-card-b grey space-y-3">
       <p class="text-xs text-slate-500">Download a template, fill it in Excel or Google Sheets, save as CSV, then upload it here (or paste the rows). Columns: <code>academic_year,course_code,course,name,email,group</code> (academic year e.g. <code>2026/2027 Ganjil</code>). Existing students (same academic year, course and name) get their email and group updated; new names are added. A new course or academic year is created automatically. The student list button downloads the academic year selected above.</p>
@@ -84,7 +84,7 @@
       </div>
     </div>
 
-    <div class="pa-card">
+    <div class="pa-card" id="lecturers-card">
       <div class="pa-card-h">Manage lecturers</div>
       <div class="pa-card-b space-y-3">
       <p class="text-xs text-slate-500">Lecturers can open this dashboard, see every course and import students. Add their Gmail address; they can sign in straight away.</p>
@@ -108,6 +108,9 @@
 
 <script>
 let idToken = null, current = null, courseList = [];
+// Role chosen on the start page (index.html). This only changes what the page shows; access is still decided by the server.
+// Opening admin.html directly (old bookmarks) keeps the full admin view.
+const ROLE = new URLSearchParams(location.search).get('role') === 'dosen' ? 'dosen' : 'admin';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 
@@ -119,6 +122,17 @@ async function api(path, body, method) {
   if (!j.ok) throw new Error(j.message);
   return j;
 }
+
+function applyRole() {
+  const dosen = ROLE === 'dosen';
+  $('role-label').textContent = dosen ? 'Dosen' : 'Admin';
+  $('page-title').textContent = dosen ? 'Peer Assessment · Lecturer' : 'Peer Assessment · Admin';
+  $('login-title').textContent = dosen ? 'Sign in with a lecturer account' : 'Sign in with an admin or lecturer account';
+  document.title = 'Peer Assessment – ' + (dosen ? 'Lecturer' : 'Admin') + ' Dashboard';
+  $('import-card').classList.toggle('hidden', dosen);
+  $('lecturers-card').classList.toggle('hidden', dosen);
+}
+applyRole();
 
 window.addEventListener('load', () => {
   const t = setInterval(() => {
@@ -141,7 +155,7 @@ async function onLogin(resp) {
       $('who').textContent = p.email; if (p.picture) $('who-pic').src = p.picture;
     } catch { /* display only */ }
     courseList = r.courses;
-    loadLecturers();
+    if (ROLE === 'admin') loadLecturers();
     const years = [...new Set(courseList.map(c => c.academic_year))];
     const keep = $('year-filter').value;
     $('year-filter').innerHTML = '<option value="*">All</option>' +
@@ -162,7 +176,7 @@ function renderCourses() {
     <td class="font-medium">${esc(c.name)}</td><td>${c.students}</td><td>${c.with_email}</td>
     <td>${c.submitted} / ${c.students}</td>
     <td class="text-right whitespace-nowrap"><button onclick="openCourse(${i})" class="text-[#3463c0] underline text-xs">View</button>
-      <button onclick="editCourse(${i})" class="text-slate-500 underline text-xs ml-2">Edit</button></td></tr>`).join('')
+      ${ROLE === 'admin' ? `<button onclick="editCourse(${i})" class="text-slate-500 underline text-xs ml-2">Edit</button>` : ''}</td></tr>`).join('')
     || '<tr><td colspan="7" class="py-3 text-xs text-slate-500">No courses for this academic year.</td></tr>';
 }
 function editCourse(i) {

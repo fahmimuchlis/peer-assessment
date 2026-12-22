@@ -6,7 +6,7 @@ Live: https://peer-assessment-sable.vercel.app (lecturer dashboard: `/admin.html
 
 ## Stack
 - **GitHub** – this repo; every push to `main` deploys to Vercel.
-- **Vercel** – static pages (`index.html`, `admin.html`, `privacy.html`) and serverless API in `api/`.
+- **Vercel** – static pages (`index.html` role picker, `mahasiswa.html` student form, `admin.html` lecturer/admin dashboard, `privacy.html`) and serverless API in `api/`.
 - **Neon Postgres** – courses, students (with Gmail), submissions and evaluations (`db/schema.sql`).
 
 ## API
